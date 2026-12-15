@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trainings-Zähler</title>
+<meta name="claude:search" content="Ein Dart-Trainingszähler fürs Handy mit großen Tasten. Man legt eine Trainingseinheit an und erfasst Block für Block: 501 mit Score, Rest oder Dart für Dart, Stellen und Checken, Bob's 27 und Technikserien mit Ausreißer-Richtung. Die App rechnet Rest, Average, Doppelquote und Darts pro Leg und exportiert ein Protokoll als Text. Ähnlich einer Dart-Scorer- oder Darts-Coach-App.">
+<meta name="theme-color" content="#141414">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zähler">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f2ea,#0f1110);--card:light-dark(#fff,#1a1d1b);--ink:light-dark(#141414,#f0eadc);--mute:light-dark(#5f5b52,#a29d90);--line:light-dark(#dcd5c4,#2d322f);--key:light-dark(#ece6d8,#262a27);--red:#d3292f;--grn:#16834a;--band:#141414;--cream:#efe6cf}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;background:var(--key);min-height:44px;padding:0 12px;touch-action:manipulation}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+.num,.k,.big{font-family:"Barlow Condensed",Barlow,sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 14px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--band);color:var(--cream);border-bottom:6px solid var(--red);box-shadow:0 6px 0 var(--grn)}
+.top div{max-width:640px;margin:0 auto;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.top h1{font:700 26px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}
+.top button{background:#2a2a2a;color:var(--cream);min-height:40px}
+#sync{font-size:13px;color:#c9c1ad;white-space:nowrap}
+#sync.ok::before{content:"● ";color:#3ccf7d}#sync.lokal::before{content:"● ";color:#e0a03a}#sync.fehler::before{content:"● ";color:var(--red)}
+</style>
+<header class="top"><div><h1 id="ttl">Trainings-Zähler</h1><span id="sync" class="lokal">lokal</span><button data-a="home" id="homeBtn" hidden>Übersicht</button></div></header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+h3{font:600 18px/1.2 "Barlow Condensed",sans-serif;margin:14px 0 6px;color:var(--mute)}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 130px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;min-height:44px}
+textarea{min-height:80px;resize:vertical}
+.go{background:var(--red);color:#fff;font-weight:600;min-height:54px;font-size:18px;width:100%;margin-top:12px}
+.list button{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;align-items:center;background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:10px 2px}
+.list small{color:var(--mute)}
+.mute{color:var(--mute);font-size:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scroll-snap-type:x mandatory}
+.chips button{flex:none;scroll-snap-align:start;font-size:15px;min-height:40px}
+.chips .on{background:var(--ink);color:var(--bg)}
+.chips .done::after{content:" ✓";color:var(--grn);font-weight:700}
+.chips .on.done::after{color:#5fe39a}
+.bhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bhead h2{flex:1;margin:0}
+.timer{font:600 18px "Barlow Condensed",sans-serif;color:var(--mute)}
+.small{min-height:40px;font-size:14px}
+</style>
+<main id="app"><p class="mute" style="margin-top:20px">Lädt …</p></main>
+
+<style>
+.board{background:var(--band);color:var(--cream);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:end}
+.board .big{font-size:76px;line-height:.9;font-weight:700}
+.board .lbl{grid-column:1/-1;font-size:14px;color:#bdb49e}
+.board .side{text-align:right;font-size:15px;color:#d8cfb9;line-height:1.35}
+.tabs{display:flex;gap:6px;margin:10px 0}
+.tabs button{flex:1;min-height:42px;font-weight:600}
+.tabs .on{background:var(--red);color:#fff}
+.disp{font:700 44px/1 "Barlow Condensed",sans-serif;text-align:center;padding:8px;border:2px solid var(--line);border-radius:12px;min-height:62px;background:var(--card)}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.k{font-size:30px;font-weight:600;min-height:62px}
+.k.ok{background:var(--grn);color:#fff}
+.k.red{background:var(--red);color:#fff;font-size:20px}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.quick button{font:600 20px "Barlow Condensed",sans-serif}
+.msg{min-height:24px;margin:8px 0 0;font-weight:600;color:var(--red)}
+.msg.info{color:var(--grn)}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}
+.slots div{border:2px dashed var(--line);border-radius:10px;min-height:50px;display:grid;place-items:center;font:700 24px "Barlow Condensed",sans-serif}
+.slots .y{border-style:solid;border-color:var(--grn);color:var(--grn)}
+.slots .n{border-style:solid;border-color:var(--red)}
+.slots .f{border-style:solid}
+.mul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mul button{font-weight:700;font-size:18px}
+.mul .on{background:var(--ink);color:var(--bg)}
+.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.nums button{font:600 24px "Barlow Condensed",sans-serif;min-height:50px;padding:0}
+.hit{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px;margin-top:8px}
+.hit button{min-height:58px;font:700 22px "Barlow Condensed",sans-serif}
+.hit .y{background:var(--grn);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:6px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto}
+.visits{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.visits span{background:var(--key);border-radius:6px;padding:2px 7px;font:600 15px "Barlow Condensed",sans-serif}
+.visits .b{background:var(--red);color:#fff}
+.words{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.words button{min-height:70px;font:700 28px "Barlow Condensed",sans-serif}
+.words .pa{grid-column:1/-1;background:var(--grn);color:#fff}
+.bob{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.bob button{min-height:80px;font:700 40px "Barlow Condensed",sans-serif}
+.grid21{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;font-size:13px;text-align:center}
+.grid21 div{background:var(--key);border-radius:6px;padding:3px 0;line-height:1.2}
+.grid21 b{display:block;font:600 16px "Barlow Condensed",sans-serif}
+.grid21 .cur{outline:2px solid var(--red)}
+.chk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.chk button{min-height:64px;font:700 22px "Barlow Condensed",sans-serif;background:var(--grn);color:#fff}
+.chk .no{grid-column:1/-1;background:var(--red)}
+.dbl{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.dbl button{min-height:40px;font-weight:600}
+.dbl .on{background:var(--ink);color:var(--bg)}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.checks span{border-radius:6px;padding:2px 8px;font:600 15px "Barlow Condensed",sans-serif;background:var(--key)}
+.checks .y{background:var(--grn);color:#fff}
+.tick{display:flex;gap:10px;align-items:center;width:100%;justify-content:flex-start;margin-top:8px;min-height:54px;font-size:17px}
+.tick.on{background:var(--grn);color:#fff}
+.bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.bar button{flex:1 1 140px;min-height:50px;font-weight:600}
+.bar .pri{background:var(--ink);color:var(--bg)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:end center;z-index:5;padding:10px}
+.sheet>div{background:var(--card);border-radius:16px;padding:16px;width:100%;max-width:640px;max-height:90vh;overflow:auto}
+.sheet textarea{min-height:50vh;font:13px/1.45 ui-monospace,Menlo,monospace}
+.addl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.addl button{min-height:56px;font-weight:600}
+</style>
+<div id="sheet"></div>
+
+<script>
+{
+const STD=[20,16,10,12,6];
+const BAD=new Set([179,178,176,175,173,172,169,166,163]);
+const NOFIN=new Set([169,168,166,165,163,162,159]);
+const CL=[40,60,32,52,20,80,24,84,12,92,100];
+const WEG={40:'D20',32:'D16',20:'D10',24:'D12',12:'D6',60:'S20, D20',52:'S20, D16',80:'T20, D10',84:'T20, D12',92:'T20, D16',100:'T20, D20'};
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
+const WORDS=['passt','links','rechts','hoch','tief'];
+const AUF=['Einbeinstand links (1 min, Fuß schreibt Zahlen)','Einbeinstand rechts (1 min)','Blicksprünge Bull ↔ D20','Blicksprünge D3 ↔ D6','Locker einwerfen'];
+const VAR={voll:'volle Einheit',kurz:'Kurzvariante',zweite:'zweite Einheit am Tag'};
+const LS='dz.einheiten.v1',LSS='dz.settings.v1';
+const ART=!!window.claude||window.self!==window.top;
+if(!ART&&location.protocol==='https:'){const m=document.createElement('link');m.rel='manifest';m.href='manifest.webmanifest';document.head.appendChild(m);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+const app=document.getElementById('app'),sheet=document.getElementById('sheet');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const rid=()=>Math.random().toString(36).slice(2,8);
+const de=(x,k=1)=>x.toFixed(k).replace('.',',');
+const fmtD=s=>{const [y,m,d]=s.split('-');return d+'.'+m+'.'+y};
+const wday=s=>WD[new Date(s+'T12:00').getDay()];
+const mins=ms=>Math.max(0,Math.round(ms/60000));
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+pad(s%60)};
+
+let store={},set={dartAb:170},db=null,cur=null,undo=[];
+let ui={view:'start',blk:0,inp:'',pref:'score',manual:null,mul:'S',msg:'',info:false,chkMode:'schnell',chkDbl:null,chkRest:null,delAsk:null};
+try{store=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){store={}}
+try{Object.assign(set,JSON.parse(localStorage.getItem(LSS)||'{}'))}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}};
+
+/* ---------- Speichern: lokal + Datenbank ---------- */
+const pending=new Set();let wt=null,writing=false;
+function syncLabel(s){const el=document.getElementById('sync');el.className=s;el.textContent={ok:'im Projekt gespeichert',lokal:ART?'nur lokal':'auf diesem Gerät',fehler:'Speicherfehler',verbinde:'verbinde …',warte:'speichert …'}[s]||s}
+function touch(e){e.akt=Date.now();saveLocal();pending.add(e.id);if(db){syncLabel('warte');clearTimeout(wt);wt=setTimeout(flush,1200)}}
+async function flush(){
+  if(!db||writing)return;writing=true;let bad=false;
+  for(const id of [...pending]){pending.delete(id);const e=store[id];
+    try{const ref=db.collection('einheiten').doc(id);
+      if(!e||e.geloescht)await ref.delete();else await ref.set(JSON.parse(JSON.stringify(e)));
+    }catch(err){bad=true;pending.add(id);if(err&&err.code&&!['unavailable','resource_exhausted'].includes(err.code))break}}
+  writing=false;
+  if(bad){syncLabel('fehler');clearTimeout(wt);wt=setTimeout(flush,8000)}else if(pending.size){wt=setTimeout(flush,800)}else syncLabel('ok');
+}
+(async()=>{
+  try{db=window.claude&&claude.use?await claude.use('db'):null}catch(e){db=null}
+  if(!db){syncLabel('lokal');return}
+  syncLabel('verbinde');
+  const t=setTimeout(()=>syncLabel('lokal'),10000);
+  db.collection('einheiten').onSnapshot(snap=>{
+    let ch=false;
+    for(const d of snap.docs){const x=d.data();if(!x)continue;const l=store[d.id];
+      if(l&&l.geloescht)continue;
+      if(!l||(x.akt||0)>(l.akt||0)){store[d.id]=JSON.parse(JSON.stringify(x));ch=true}}
+    if(!snap.metadata.fromCache){clearTimeout(t);
+      const ids=new Set(snap.docs.map(d=>d.id));
+      for(const id in store)if(!ids.has(id)&&!store[id].geloescht)pending.add(id);
+      if(pending.size){clearTimeout(wt);wt=setTimeout(flush,600)}else syncLabel('ok')}
+    if(ch){saveLocal();if(ui.view==='start')render();else if(cur&&store[cur])render()}
+  },()=>{clearTimeout(t);syncLabel('lokal')});
+})();
+
+/* ---------- Plan ---------- */
+function phaseFor(d){
+  if(d<='2026-12-20')return{n:1,name:'1 (Technik lernen)'};
+  if(d<='2026-12-27')return{n:2,name:'2 (Erschweren)'};
+  if(d<='2027-01-02')return{n:3,name:'3 (Druck und Spielnähe)'};
+  if(d<='2027-01-07')return{n:4,name:'4 (Turniervorbereitung)'};
+  if(d==='2027-01-08')return{n:5,name:'Turniertag'};
+  return{n:6,name:'nach dem Turnier'};
+}
+function plan(v,n){
+  const A={typ:'auf'},C=k=>({typ:'check',cfg:{anzahl:k}}),S=k=>({typ:'tech',cfg:{art:'Stand',serien:k}}),B=k=>({typ:'tech',cfg:{art:'Blick',serien:k}}),X=k=>({typ:'x01',cfg:{bestOf:k}});
+  if(v==='zweite')return[C(10),X(5)];
+  if(v==='kurz')return[A,C(5),S(1),X(3)];
+  if(n===4||n===5)return[A,S(1),C(10),X(5)];
+  if(n===3)return[A,C(10),S(2),B(1),X(5)];
+  return[A,C(10),S(3),B(2),X(5)];
+}
+const init=t=>({auf:{ok:[]},check:{reste:[]},tech:{a:[]},x01:{legs:[{a:[]}],offen:[]},bob:{h:[]}})[t];
+const mkBlock=s=>({id:rid(),typ:s.typ,cfg:s.cfg||{},data:init(s.typ),start:null,ende:null});
+function bt(b){return b.typ==='tech'?b.cfg.art:b.typ==='x01'?'501 · Best of '+(b.cfg.bestOf||5):{auf:'Aufwärmen',check:'Stellen und Checken',bob:"Bob's 27"}[b.typ]}
+function nextNr(){let m=2;for(const id in store){const e=store[id];if(!e.geloescht&&e.nr>m)m=e.nr}return m+1}
+const E=()=>store[cur];
+const B=()=>E().bloecke[ui.blk];
+
+/* ---------- Dart-Hilfen ---------- */
+const dv=(f,z)=>f==='M'?0:z===25?(f==='D'?50:25):z*({S:1,D:2,T:3}[f]);
+const dl=d=>d.f==='M'?'0':d.z===25?(d.f==='D'?'Bull':'25'):d.f+d.z;
+const ziel=r=>r===50?'Bull':(r<=40&&r>=2&&r%2===0?'D'+r/2:null);
+const isStd=z=>z&&z!=='Bull'&&STD.includes(+z.slice(1));
+function mkDart(f,z,r0){const v=dv(f,z),zi=ziel(r0),d={f,z,v,t:Date.now()};
+  if(zi){d.ziel=zi;d.drin=zi==='Bull'?(f==='D'&&z===25):(f==='D'&&z===r0/2)}return d}
+const isDbl=d=>d.f==='D';
+
+/* ---------- 501 ---------- */
+const lastLeg=b=>b.data.legs[b.data.legs.length-1];
+const legRest=l=>l.a.length?l.a[l.a.length-1].rest:501;
+function legStats(l){let darts=0,pts=0,after=0,miss=false,att=[];
+  for(const a of l.a){
+    if(a.d){for(const d of a.d){darts++;if(miss)after++;if(d.ziel){att.push(d);if(!d.drin&&isStd(d.ziel))miss=true}}}
+    else{darts+=a.n;if(miss)after+=a.n}
+    pts+=a.s}
+  return{darts,pts,avg:darts?pts/darts*3:0,att,after:miss?after:null,fertig:legRest(l)===0}}
+function x01Mode(b){const l=lastLeg(b),key=b.data.legs.length+'-'+l.a.length;
+  if((b.data.offen||[]).length)return'dart';
+  if(ui.manual&&ui.manual.key===key)return ui.manual.mode;
+  const r=legRest(l);if(r<=set.dartAb&&!NOFIN.has(r))return'dart';
+  return ui.pref}
+function pushVisit(b,v){const l=lastLeg(b);v.t=Date.now();l.a.push(v);ui.manual=null;
+  if(v.rest===0){b.data.legs.push({a:[]});say('Leg '+(b.data.legs.length-1)+' gecheckt mit Dart '+v.n+' der Aufnahme.',true)}}
+function x01Enter(b,mode,val){
+  const r=legRest(lastLeg(b));let s=val;
+  if(mode==='rest'){if(val>r)return say('Rest '+val+' ist größer als der alte Rest '+r+'. Geworfen oder Rest?');s=r-val}
+  if(s>180||BAD.has(s))return say('Unmöglicher Score: '+s+'.');
+  const nr=r-s;
+  if(nr===0){ui.manual={key:b.data.legs.length+'-'+lastLeg(b).a.length,mode:'dart'};return say('Finish: bitte Dart für Dart eingeben.')}
+  snap();
+  if(nr<0||nr===1){pushVisit(b,{s:0,n:3,rest:r,bust:true});say('Überworfen. Rest bleibt '+r+'.')}
+  else{pushVisit(b,{s,n:3,rest:nr});say('notiert · Rest '+nr,true)}
+  commit()}
+function x01Dart(b,f,z){
+  const l=lastLeg(b),r=legRest(l),of=b.data.offen;
+  const r0=r-of.reduce((s,d)=>s+d.v,0);
+  if(z===25&&f==='T')return say('Triple-Bull gibt es nicht.');
+  snap();const d=mkDart(f,z,r0);of.push(d);const nr=r0-d.v;
+  if(nr===0&&isDbl(d)){pushVisit(b,{s:r,n:of.length,rest:0,d:of.slice()});b.data.offen=[]}
+  else if(nr<2){pushVisit(b,{s:0,n:of.length,rest:r,bust:true,d:of.slice()});b.data.offen=[];say('Überworfen. Rest bleibt '+r+'.')}
+  else if(of.length===3){const s=r-nr;pushVisit(b,{s,n:3,rest:nr,d:of.slice()});b.data.offen=[];say('notiert · Rest '+nr,true)}
+  else ui.msg='';
+  ui.mul='S';commit()}
+function x01Bust(b){const l=lastLeg(b),r=legRest(l),of=b.data.offen||[];snap();
+  pushVisit(b,{s:0,n:of.length||3,rest:r,bust:true,d:of.length?of.slice():undefined});b.data.offen=[];say('Überworfen. Rest bleibt '+r+'.');commit()}
+
+/* ---------- Stellen und Checken ---------- */
+function chkCur(b){const i=b.data.reste.length;const r=ui.chkRest??CL[i%CL.length];return{i,r}}
+function chkDblDefault(r){const w=WEG[r];if(w){const m=w.match(/D(\d+)$/);return m?'D'+m[1]:null}return ziel(r)}
+function chkDone(b,rec){snap();rec.t=Date.now();b.data.reste.push(rec);b.data.offen=[];ui.chkRest=null;ui.chkDbl=null;commit()}
+function chkDart(b,f,z){const {r}=chkCur(b);b.data.offen=b.data.offen||[];const of=b.data.offen;
+  if(z===25&&f==='T')return say('Triple-Bull gibt es nicht.');
+  snap();const r0=r-of.reduce((s,d)=>s+d.v,0);const d=mkDart(f,z,r0);of.push(d);const nr=r0-d.v;ui.mul='S';
+  if(nr===0&&isDbl(d)){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:true,mitDart:darts.length,doppel:dl(d),t:Date.now()});ui.chkRest=null;say('Gecheckt: '+r+' auf '+dl(d)+' mit Dart '+darts.length+'.',true)}
+  else if(nr<2||of.length===3){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:false,mitDart:null,doppel:null,bust:nr<2,t:Date.now()});ui.chkRest=null;say(nr<2?'Überworfen, nicht gecheckt.':'Nicht gecheckt.')}
+  commit()}
+
+/* ---------- Undo ---------- */
+function snap(){const b=B();undo.push({e:cur,i:ui.blk,data:JSON.stringify(b.data)});if(undo.length>80)undo.shift()}
+function doUndo(){const u=undo.pop();if(!u||u.e!==cur)return say('Nichts zum Zurücknehmen.');ui.blk=u.i;E().bloecke[u.i].data=JSON.parse(u.data);ui.manual=null;say('Zurückgenommen.',true);touch(E());render()}
+function commit(){const b=B();if(!b.start)b.start=Date.now();if(b.ende)b.ende=null;touch(E());render()}
+function say(m,info){ui.msg=m;ui.info=!!info;render()}
+
+/* ---------- Statistik ---------- */
+function dblStats(e){const m={};const add=d=>{if(!d.ziel)return;const k=d.ziel;m[k]=m[k]||{n:0,h:0};m[k].n++;if(d.drin)m[k].h++};
+  for(const b of e.bloecke){if(b.typ==='x01')for(const l of b.data.legs)for(const a of l.a)(a.d||[]).forEach(add);
+    if(b.typ==='check')for(const r of b.data.reste)(r.darts||[]).forEach(add)}
+  return m}
+const fmtDbl=m=>Object.keys(m).sort((a,b)=>(+b.slice(1)||99)-(+a.slice(1)||99)).map(k=>k+' '+m[k].h+'/'+m[k].n).join(', ');
+function bobStats(b){let s=27,hi=27,hiAt='',hits=0;b.data.h.forEach((h,i)=>{const v=i<20?2*(i+1):50;s+=h?h*v:-v;hits+=h;if(s>hi){hi=s;hiAt=i<20?'D'+(i+1):'Bull'}});return{s,hi,hiAt,hits,n:b.data.h.length}}
+const bdur=b=>b.start?((b.ende||Date.now())-b.start):0;
+
+/* ---------- Export ---------- */
+function exportText(e){
+  const L=[],tot=(e.ende||Date.now())-e.start;
+  L.push(`# Einheit ${e.nr} – ${wday(e.datum)} ${fmtD(e.datum)}`,'');
+  L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${VAR[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Trainings-Zähler (Tippen)`,'');
+  L.push('## Blöcke');
+  for(const b of e.bloecke){if(b.typ==='x01')continue;
+    const t=b.start?` (${mins(bdur(b))} min)`:'';
+    if(!b.start){L.push(`- ${bt(b)}: nicht gemacht.`);continue}
+    if(b.typ==='auf')L.push(`- Aufwärmen${t}: ${b.data.ok.length?b.data.ok.map(i=>AUF[i].replace(/ \(.*\)/,'')).join(', '):'ohne Häkchen'}.`);
+    if(b.typ==='check'){const R=b.data.reste,g=R.filter(r=>r.gecheckt);const one=R.filter(r=>!/,/.test(WEG[r.rest]||'D'));
+      L.push(`- Stellen und Checken${t}: **${g.length}/${R.length} gecheckt** (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')).join('; ')+'.')}
+    if(b.typ==='tech'){const a=b.data.a,c={};a.forEach(x=>c[x.w]=(c[x.w]||0)+1);
+      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/5)} Serien, ${a.length} Aufnahmen. `+WORDS.map(w=>w+' '+(c[w]||0)).join(', ')+'. Folge: '+a.map(x=>x.w).join(', ')+'.')}
+    if(b.typ==='bob'){const s=bobStats(b);L.push(`- Bob's 27${t}: Endstand ${s.s}, siehe Messwerte.`)}
+  }
+  for(const b of e.bloecke.filter(b=>b.typ==='x01'&&b.start)){
+    L.push('',`## 501 (${bt(b)}, ${mins(bdur(b))} min)`,'','| Leg | Darts | Average | Doppelversuche | Darts nach erstem verpassten Standarddoppel | Bemerkung |','|---|---|---|---|---|---|');
+    let D=0,P=0;
+    b.data.legs.forEach((l,i)=>{if(!l.a.length)return;const s=legStats(l);D+=s.darts;P+=s.pts;
+      const g={};s.att.forEach(d=>{g[d.ziel]=g[d.ziel]||{n:0,h:0};g[d.ziel].n++;if(d.drin)g[d.ziel].h++});
+      const dv=Object.keys(g).map(k=>`${k}: ${g[k].n} ${g[k].n===1?'Dart':'Darts'}, ${g[k].h?'getroffen':'verfehlt'}`).join('; ')||'–';
+      const hi=l.a.filter(a=>a.s>=100).map(a=>a.s),bu=l.a.filter(a=>a.bust).length,last=l.a[l.a.length-1];
+      const bem=[hi.length?hi.join(', '):'',bu?bu+'× überworfen':'',s.fertig?'Checkout '+last.s:'nicht beendet'].filter(Boolean).join('; ');
+      L.push(`| ${i+1} | ${s.darts} | ${de(s.avg)} | ${dv} | ${s.after??'–'} | ${bem} |`)});
+    L.push(`| Gesamt | ${D} | ${D?de(P/D*3):'–'} | | | ${b.data.legs.filter(l=>legStats(l).fertig).length} Legs gecheckt |`);
+  }
+  L.push('','## Messwerte');
+  const bobs=e.bloecke.filter(b=>b.typ==='bob'&&b.data.h.length);
+  if(!bobs.length)L.push("- Bob's 27: nicht gemacht.");
+  bobs.forEach(b=>{const s=bobStats(b);L.push(`- Bob's 27: **Endstand ${s.s}** (${s.n}/21 Runden). Treffer je Doppel D1–D20, Bull: ${b.data.h.join(', ')}. Zusammen ${s.hits} Treffer bei ${s.n*3} Darts (${s.n?Math.round(s.hits/(s.n*3)*100):0} %). Höchststand ${s.hi}${s.hiAt?' nach '+s.hiAt:''}.`)});
+  const m=dblStats(e);L.push('- Doppelquote (Dart für Dart erfasst, 501 und Checken): '+(fmtDbl(m)||'keine Daten')+'.');
+  L.push('','## Einordnung des Spielers',e.einordnung||'–','','## Gesagt über Plan, Wünsche, Material, Termine',e.plan||'–');
+  L.push('','## Offene Punkte für den Koordinator');
+  const std=STD.map(z=>'D'+z).filter(k=>m[k]).map(k=>`${k} ${m[k].h}/${m[k].n}`);
+  L.push('- Standarddoppel: '+(std.join(', ')||'keine Versuche erfasst')+'.');
+  L.push(`- Rohdaten pro Dart: Datenbank des Trainings-Zählers, Dokument einheiten/${e.id}.`);
+  return L.join('\n')}
+
+/* ---------- Render ---------- */
+function render(){
+  document.getElementById('homeBtn').hidden=ui.view==='start';
+  if(ui.view==='start'||!cur||!store[cur]){ui.view='start';return renderStart()}
+  renderEinheit()}
+function renderStart(){
+  const d=today(),ph=phaseFor(d);
+  const list=Object.values(store).filter(e=>!e.geloescht).sort((a,b)=>b.start-a.start);
+  const chg=list.filter(e=>(e.akt||0)>(set.lastExp||0)).length;
+  document.getElementById('ttl').textContent='Trainings-Zähler';
+  app.innerHTML=`<section class="card"><h2>Neue Einheit</h2>
+  <div class="row"><div><label for="fd">Datum</label><input id="fd" type="date" value="${d}"></div>
+  <div><label for="fn">Einheit-Nr.</label><input id="fn" type="number" inputmode="numeric" value="${nextNr()}"></div></div>
+  <div class="row" style="margin-top:10px"><div><label for="fv">Variante</label><select id="fv">${Object.keys(VAR).map(k=>`<option value="${k}">${VAR[k]}</option>`).join('')}</select></div>
+  <div><label>Phase</label><div id="fp" style="padding:10px 0;font-weight:600">${esc(ph.name)}</div></div></div>
+  <p class="mute" id="fb" style="margin:8px 0 0"></p>
+  <button class="go" data-a="new">Einheit starten</button></section>
+  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<button data-a="open" data-v="${esc(e.id)}"><span><b>Einheit ${esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc(VAR[e.variante]||'')}${e.ende?'':' · offen'}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)} Blöcke</small></button>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
+  <section class="card"><h2>Daten austauschen</h2>
+  <p class="mute" style="margin:0">${ART?'Datei aus der Handy-App hier importieren. Danach liegen die Einheiten im Projekt beim Koordinator.':'Nach dem Training alle Einheiten als Datei exportieren und in der Claude-Version importieren. So bekommt der Koordinator die Daten.'}</p>
+  ${!ART&&chg?`<p class="msg">${chg} ${chg===1?'Einheit':'Einheiten'} seit dem letzten Export geändert.</p>`:''}
+  <div class="bar"><button class="pri" data-a="xfile">Alle exportieren</button><button data-a="imp">Importieren</button></div></section>
+  <section class="card"><h2>Einstellungen</h2><label for="fda">Dart-für-Dart-Eingabe im 501 automatisch ab Rest</label>
+  <select id="fda">${[170,100,60,40].map(v=>`<option ${set.dartAb==v?'selected':''} value="${v}">≤ ${v}</option>`).join('')}</select>
+  <p class="mute">Darunter fragt die App jeden Dart einzeln ab, damit jeder Doppelversuch erfasst wird. Umschalten geht in jeder Aufnahme.</p></section>`;
+  const upd=()=>{const v=document.getElementById('fd').value||d,p=phaseFor(v),va=document.getElementById('fv').value;
+    document.getElementById('fp').textContent=p.name;document.getElementById('fb').textContent='Blöcke: '+plan(va,p.n).map(s=>bt(mkBlock(s))).join(' → ')};
+  document.getElementById('fd').onchange=upd;document.getElementById('fv').onchange=upd;
+  document.getElementById('fda').onchange=ev=>{set.dartAb=+ev.target.value;try{localStorage.setItem(LSS,JSON.stringify(set))}catch(e){}};
+  upd()}
+function renderEinheit(){
+  const e=E(),b=B();
+  document.getElementById('ttl').textContent='Einheit '+e.nr;
+  let h=`<div class="card" style="padding:10px 12px"><div class="bhead"><span class="mute">${esc(wday(e.datum))} ${esc(fmtD(e.datum))} · Phase ${esc(e.phase)}</span><span class="timer" data-since="${e.start}" data-until="${e.ende||''}"></span></div>
+  <nav class="chips" aria-label="Blöcke">${e.bloecke.map((x,i)=>`<button data-a="blk" data-v="${i}" class="${i===ui.blk?'on':''} ${x.ende?'done':''}">${esc(bt(x))}</button>`).join('')}<button data-a="addsheet">+ Block</button></nav></div>`;
+  h+=`<section class="card"><div class="bhead"><h2>${esc(bt(b))}</h2><span class="timer" data-since="${b.start||''}" data-until="${b.ende||''}"></span></div>`;
+  h+={auf:pAuf,check:pCheck,tech:pTech,x01:pX01,bob:pBob}[b.typ](b);
+  h+=`<p class="msg ${ui.info?'info':''}" role="status">${esc(ui.msg)}</p>
+  <div class="bar"><button data-a="undo">↶ Rückgängig</button><button class="pri" data-a="bdone">${b.ende?'Block wieder öffnen':'Block fertig → weiter'}</button></div>
+  <div class="bar"><button class="small" data-a="bmove" data-v="-1" ${ui.blk?'':'disabled'}>◀ nach vorn</button><button class="small" data-a="bmove" data-v="1" ${ui.blk<e.bloecke.length-1?'':'disabled'}>nach hinten ▶</button><button class="small" data-a="bdel">Block entfernen</button></div></section>`;
+  h+=`<section class="card"><h2>Notizen</h2><label for="ne">Eigene Einordnung (Stimmung, Gefühl, was auffiel)</label><textarea id="ne">${esc(e.einordnung)}</textarea>
+  <label for="np" style="margin-top:10px">Plan, Wünsche, Material, Termine</label><textarea id="np">${esc(e.plan)}</textarea></section>
+  <div class="bar"><button data-a="exp" data-v="${esc(e.id)}">Protokoll als Text</button><button class="pri" data-a="end">${e.ende?'Einheit beendet':'Einheit beenden'}</button></div>`;
+  const ae=document.activeElement,keep=ae&&(ae.id==='ne'||ae.id==='np')?ae.id:null;
+  if(keep&&document.getElementById(keep)){/* Notizfeld fokussiert: nur Block neu zeichnen */}
+  app.innerHTML=h;
+  if(keep){const t=document.getElementById(keep);t.focus();t.setSelectionRange(t.value.length,t.value.length)}
+  let nt=null;
+  for(const id of ['ne','np'])document.getElementById(id).oninput=ev=>{E()[id==='ne'?'einordnung':'plan']=ev.target.value;clearTimeout(nt);nt=setTimeout(()=>touch(E()),900)};
+  tick()}
+
+function pAuf(b){return `<p class="mute">Häkchen setzen, was gemacht wurde.</p>`+AUF.map((t,i)=>`<button class="tick ${b.data.ok.includes(i)?'on':''}" data-a="auf" data-v="${i}">${b.data.ok.includes(i)?'✓':'○'} ${esc(t)}</button>`).join('')}
+
+function dartPad(z0,extra){
+  return `<div class="mul">${['S','D','T'].map(m=>`<button data-a="mul" data-v="${m}" class="${ui.mul===m?'on':''}">${{S:'Single',D:'Doppel',T:'Triple'}[m]}</button>`).join('')}</div>
+  <div class="nums">${Array.from({length:20},(_,i)=>`<button data-a="dz" data-v="${i+1}">${i+1}</button>`).join('')}<button data-a="dz" data-v="25" style="grid-column:span 2">Bull ${ui.mul==='D'?'50':'25'}</button><button data-a="dz" data-v="0" style="grid-column:span 3">0 · außen / daneben</button></div>`+(extra||'')}
+function hitRow(r0){const z=ziel(r0);if(!z)return'';const n=z==='Bull'?25:+z.slice(1);
+  return `<div class="hit"><button class="y" data-a="dq" data-v="D:${n}">${z} drin</button><button data-a="dq" data-v="S:${n}">${n===25?'25':'S'+n}</button><button data-a="dq" data-v="M:0">0</button></div><p class="mute" style="margin:4px 0">Ziel ${z}: drin, Single oder außen. Alles andere unten.</p>`}
+function slots(of){return `<div class="slots">${[0,1,2].map(i=>{const d=of[i];return d?`<div class="${d.ziel?(d.drin?'y':'n'):'f'}">${esc(dl(d))}</div>`:'<div></div>'}).join('')}</div>`}
+
+function pX01(b){
+  const l=lastLeg(b),r=legRest(l),of=b.data.offen||[],r0=r-of.reduce((s,d)=>s+d.v,0),mode=x01Mode(b);
+  const done=b.data.legs.filter(x=>x.a.length),st=done.map(legStats),D=st.reduce((s,x)=>s+x.darts,0),P=st.reduce((s,x)=>s+x.pts,0),ls=legStats(l);
+  let h=`<div class="board"><div class="lbl">Leg ${b.data.legs.length} · Aufnahme ${l.a.length+1}${of.length?' · Dart '+(of.length+1):''}</div><div class="big num">${r0}</div>
+  <div class="side">Leg: ${ls.darts} Darts · Ø ${de(ls.avg)}<br>Gesamt: ${D} Darts · Ø ${D?de(P/D*3):'–'}</div></div>
+  <div class="tabs">${['score','rest','dart'].map(m=>`<button data-a="mode" data-v="${m}" class="${mode===m?'on':''}" ${of.length&&m!=='dart'?'disabled':''}>${{score:'Score',rest:'Rest',dart:'Dart für Dart'}[m]}</button>`).join('')}</div>`;
+  if(mode==='dart')h+=slots(of)+hitRow(r0)+dartPad()+`<div class="bar"><button data-a="bust" style="background:var(--red);color:#fff">Überworfen</button></div>`;
+  else h+=`<div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):`<span class="mute" style="font-size:22px">${mode==='rest'?'neuer Rest':'geworfen'}</span>`}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="k" data-v="${n}">${n}</button>`).join('')}<button class="k" data-a="kb">⌫</button><button class="k" data-a="k" data-v="0">0</button><button class="k ok" data-a="kok">OK</button></div>
+  ${mode==='score'?`<div class="quick">${[26,41,45,60,81,85,100,140].map(q=>`<button data-a="q" data-v="${q}">${q}</button>`).join('')}</div>`:''}
+  <div class="bar"><button data-a="bust" style="background:var(--red);color:#fff">Überworfen</button></div>`;
+  h+=`<h3>Legs</h3>`;
+  h+=b.data.legs.map((x,i)=>{if(!x.a.length)return'';const s=legStats(x);
+    return `<div style="margin-top:8px"><b>Leg ${i+1}</b> <span class="mute">· ${s.darts} Darts · Ø ${de(s.avg)}${s.att.length?' · Doppel '+s.att.filter(d=>d.drin).length+'/'+s.att.length:''}${s.after!=null?' · nach 1. verpasstem Std-Doppel '+s.after:''}${s.fertig?' · ✓':''}</span>
+    <div class="visits">${x.a.map(a=>`<span class="${a.bust?'b':''}">${a.d?esc(a.d.map(dl).join(' ')):a.s}${a.bust?' ✗':' → '+a.rest}</span>`).join('')}</div></div>`}).reverse().join('');
+  return h}
+
+function pCheck(b){
+  const {i,r}=chkCur(b),R=b.data.reste,g=R.filter(x=>x.gecheckt).length,n=b.cfg.anzahl||10,of=b.data.offen||[];
+  const r0=r-of.reduce((s,d)=>s+d.v,0);
+  const dd=ui.chkDbl||chkDblDefault(r);
+  let h=`<div class="board"><div class="lbl">Rest ${Math.min(i+1,99)} von ${n} · gecheckt ${g}/${R.length}</div><div class="big num">${of.length?r0:r}</div><div class="side">Weg im Plan<br><b>${esc(WEG[r]||'–')}</b></div></div>
+  <div class="dbl" aria-label="Rest wählen">${CL.map(x=>`<button data-a="chkrest" data-v="${x}" class="${x===r?'on':''}" ${of.length?'disabled':''}>${x}</button>`).join('')}</div>
+  <div class="tabs"><button data-a="chkmode" data-v="schnell" class="${ui.chkMode==='schnell'?'on':''}" ${of.length?'disabled':''}>Nur Ergebnis</button><button data-a="chkmode" data-v="dart" class="${ui.chkMode==='dart'?'on':''}">Dart für Dart</button></div>`;
+  if(ui.chkMode==='schnell'){
+    h+=`<p class="mute" style="margin:0">Gecheckt auf</p><div class="dbl">${[...STD.map(z=>'D'+z),'Bull','anderes'].map(x=>`<button data-a="chkdbl" data-v="${x}" class="${dd===x?'on':''}">${x}</button>`).join('')}</div>
+    <div class="chk">${[1,2,3].map(k=>`<button data-a="chk" data-v="${k}" ${k===1&&r>50?'disabled':''}>Dart ${k}</button>`).join('')}<button class="no" data-a="chk" data-v="0">Nicht gecheckt</button></div>`}
+  else h+=slots(of)+hitRow(r0)+dartPad();
+  if(R.length>=n)h+=`<p class="msg info">Block geschafft: ${g}/${R.length} gecheckt. Weitere Reste sind möglich.</p>`;
+  h+=`<div class="checks">${R.map(x=>`<span class="${x.gecheckt?'y':''}">${x.rest}${x.gecheckt?' ✓ '+esc(x.doppel||'')+' D'+x.mitDart:' ✗'}</span>`).join('')}</div>`;
+  return h}
+
+function pBob(b){
+  const H=b.data.h,i=H.length,s=bobStats(b);
+  const tl=i<20?'D'+(i+1):i===20?'Bull':'fertig';
+  let h=`<div class="board"><div class="lbl">Runde ${Math.min(i+1,21)} von 21 · ${s.hits} Treffer</div><div class="big num">${s.s}</div><div class="side">Ziel<br><b style="font-size:28px">${tl}</b></div></div>`;
+  h+=i<21?`<div class="bob">${[0,1,2,3].map(n=>`<button data-a="bob" data-v="${n}" style="${n?'background:var(--grn);color:#fff':''}">${n}</button>`).join('')}</div>`:`<p class="msg info">Fertig: Endstand ${s.s}, Höchststand ${s.hi}.</p>`;
+  let st=27;
+  h+=`<div class="grid21">${Array.from({length:21},(_,k)=>{const v=k<20?2*(k+1):50;let t='';if(k<i){st+=H[k]?H[k]*v:-v;t=H[k]+'<b>'+st+'</b>'}return `<div class="${k===i?'cur':''}">${k<20?'D'+(k+1):'Bull'}<br>${t||'&nbsp;'}</div>`}).join('')}</div>`;
+  return h}
+
+function pTech(b){
+  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,c={};a.forEach(x=>c[x.w]=(c[x.w]||0)+1);
+  const last=a[n-1];
+  let h=`<div class="board"><div class="lbl">Serie ${sn} von ${ser} · 5 × 3 Darts</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>${WORDS.map(w=>w+' '+(c[w]||0)).join(' · ')}</div></div>`;
+  if(n&&inS===0)h+=`<p class="msg info">Serie ${sn-1} fertig. Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>`;
+  h+=`<p class="mute" style="margin:8px 0">${b.cfg.art==='Stand'?'Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn der Stand eingenommen ist.':b.cfg.art==='Blick'?'Klebepunkt oder Loch im Ziel. Blick bleibt vom ersten bis zum dritten Dart darauf, auch beim Nachladen.':'Ein Wort pro Aufnahme.'}</p>`;
+  h+=`<div class="words">${WORDS.map(w=>`<button class="${w==='passt'?'pa':''}" data-a="tw" data-v="${w}">${w}</button>`).join('')}</div>`;
+  h+=`<div class="checks">${a.map((x,k)=>`<span class="${x.w==='passt'?'y':''}">${k%5===0?'S'+(k/5+1)+' ':''}${esc(x.w)}</span>`).join('')}</div>`;
+  return h}
+
+function tick(){const n=Date.now();document.querySelectorAll('[data-since]').forEach(el=>{const s=+el.dataset.since;if(!s){el.textContent='';return}const u=+el.dataset.until||n;el.textContent='⏱ '+clock(u-s)})}
+setInterval(tick,1000);
+
+function openSheet(h){sheet.innerHTML=`<div class="sheet" data-a="close"><div role="dialog" aria-modal="true">${h}</div></div>`}
+function closeSheet(){sheet.innerHTML=''}
+
+/* ---------- Aktionen ---------- */
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;
+  const a=el.dataset.a,v=el.dataset.v;
+  if(a==='close'&&ev.target!==el)return;
+  const e=cur&&store[cur],b=e&&e.bloecke[ui.blk];
+  switch(a){
+  case'home':ui.view='start';cur=null;ui.msg='';render();break;
+  case'new':{const d=document.getElementById('fd').value||today(),va=document.getElementById('fv').value,nr=+document.getElementById('fn').value||nextNr(),ph=phaseFor(d),t=new Date();
+    const id='e'+d.replace(/-/g,'')+'-'+rid();
+    store[id]={id,schema:'trainings-zaehler/1',nr,datum:d,uhrzeit:pad(t.getHours())+':'+pad(t.getMinutes()),start:Date.now(),ende:null,phase:ph.name,phaseNr:ph.n,variante:va,einordnung:'',plan:'',bloecke:plan(va,ph.n).map(mkBlock)};
+    store[id].bloecke[0].start=Date.now();
+    cur=id;ui.view='e';ui.blk=0;ui.msg='';undo=[];touch(store[id]);render();break}
+  case'open':cur=v;ui.view='e';ui.blk=Math.max(0,store[v].bloecke.findIndex(x=>!x.ende));ui.msg='';undo=[];render();break;
+  case'blk':ui.blk=+v;ui.msg='';ui.inp='';ui.manual=null;ui.chkRest=null;ui.chkDbl=null;{const x=B();if(!x.start){x.start=Date.now();touch(e)}}render();break;
+  case'bdone':if(b.ende){b.ende=null}else{if(!b.start)b.start=Date.now();b.ende=Date.now();const nx=e.bloecke.findIndex((x,i)=>i>ui.blk&&!x.ende);if(nx>=0){ui.blk=nx;const x=B();if(!x.start)x.start=Date.now()}}
+    ui.msg='';ui.inp='';touch(e);render();break;
+  case'bmove':{const j=ui.blk+ +v;const L=e.bloecke;[L[ui.blk],L[j]]=[L[j],L[ui.blk]];ui.blk=j;touch(e);render();break}
+  case'bdel':if(ui.delAsk!==b.id){ui.delAsk=b.id;say('Nochmal tippen, um „'+bt(b)+'“ mit allen Daten zu entfernen.');break}
+    e.bloecke.splice(ui.blk,1);if(!e.bloecke.length)e.bloecke.push(mkBlock({typ:'x01',cfg:{bestOf:5}}));ui.blk=Math.min(ui.blk,e.bloecke.length-1);ui.delAsk=null;ui.msg='';touch(e);render();break;
+  case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
+  case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
+    const nb=mkBlock(s);nb.start=Date.now();e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';closeSheet();touch(e);render();break}
+  case'close':closeSheet();break;
+  case'undo':doUndo();break;
+  case'k':if(ui.inp.length<3)ui.inp=(ui.inp+v).replace(/^0+(?=\d)/,'');ui.msg='';render();break;
+  case'kb':ui.inp=ui.inp.slice(0,-1);render();break;
+  case'kok':if(ui.inp===''){say('Erst eine Zahl tippen.');break}{const val=+ui.inp;ui.inp='';x01Enter(b,x01Mode(b),val)}break;
+  case'q':ui.inp='';x01Enter(b,'score',+v);break;
+  case'mode':{ui.manual={key:b.data.legs.length+'-'+lastLeg(b).a.length,mode:v};if(v!=='dart')ui.pref=v;ui.inp='';ui.msg='';render();break}
+  case'bust':ui.inp='';x01Bust(b);break;
+  case'mul':ui.mul=v;render();break;
+  case'dz':{const z=+v,f=z===0?'M':ui.mul;if(b.typ==='x01')x01Dart(b,f,z);else chkDart(b,f,z);break}
+  case'dq':{const [f,z]=v.split(':');if(b.typ==='x01')x01Dart(b,f,+z);else chkDart(b,f,+z);break}
+  case'chkrest':ui.chkRest=+v;ui.chkDbl=null;render();break;
+  case'chkmode':ui.chkMode=v;render();break;
+  case'chkdbl':ui.chkDbl=v;render();break;
+  case'chk':{const {r}=chkCur(b),k=+v,dd=ui.chkDbl||chkDblDefault(r);chkDone(b,{rest:r,modus:'schnell',gecheckt:k>0,mitDart:k||null,doppel:k?dd:null});ui.msg='';render();break}
+  case'bob':if(b.data.h.length<21){snap();b.data.h.push(+v);ui.msg='notiert';ui.info=true;commit()}break;
+  case'tw':snap();b.data.a.push({w:v,t:Date.now()});ui.msg='notiert: '+v;ui.info=true;commit();break;
+  case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
+  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}render();showExport(e);break;
+  case'exp':showExport(store[v]);break;
+  case'xfile':exportFile();break;
+  case'imp':openSheet(`<h2>Importieren</h2><p class="mute">Exportdatei des Trainings-Zählers wählen oder ihren Inhalt einfügen. Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.</p>
+    <label for="if">Datei</label><input id="if" type="file" accept=".json,application/json,text/plain">
+    <label for="ij" style="margin-top:10px">oder Inhalt einfügen</label><textarea id="ij" style="min-height:120px"></textarea>
+    <p class="msg" id="im"></p><div class="bar"><button class="pri" data-a="impgo">Übernehmen</button><button data-a="close">Schließen</button></div>`);break;
+  case'impgo':{const f=document.getElementById('if').files[0],t=document.getElementById('ij').value,out=document.getElementById('im');
+    const run=txt=>{try{const r=importData(txt);out.className='msg info';out.textContent=`${r.n} neu, ${r.u} aktualisiert, ${r.s} unverändert.`+(ART&&db?' Wird ins Projekt gespeichert.':'');if(ui.view==='start')renderStart()}catch(err){out.className='msg';out.textContent='Datei nicht lesbar: kein Export des Trainings-Zählers.'}};
+    if(f)f.text().then(run);else if(t.trim())run(t);else{out.textContent='Erst eine Datei wählen oder Inhalt einfügen.'}break}
+  case'copy':{const t=document.getElementById('xt');const done=()=>{el.textContent='Kopiert ✓'};
+    try{navigator.clipboard.writeText(t.value).then(done,()=>{t.select();el.textContent='Markiert – jetzt kopieren'})}catch(err){t.select();el.textContent='Markiert – jetzt kopieren'}break}
+  }
+});
+const TYPES=['auf','check','tech','x01','bob'];
+function importData(txt){const o=JSON.parse(txt);const L=Array.isArray(o)?o:o&&Array.isArray(o.einheiten)?o.einheiten:[o];let n=0,u=0,s=0,ok=0;
+  for(const e of L){if(!e||typeof e!=='object'||!e.id||!Array.isArray(e.bloecke)||!e.datum)continue;ok++;
+    e.id=String(e.id).replace(/[^A-Za-z0-9_.~:@+-]/g,'-').slice(0,100);
+    e.bloecke=e.bloecke.filter(b=>b&&TYPES.includes(b.typ)&&b.data&&typeof b.data==='object');
+    if(!e.bloecke.length)e.bloecke.push(mkBlock({typ:'x01',cfg:{bestOf:5}}));
+    const l=store[e.id];
+    if(!l){store[e.id]=e;n++}else if((e.akt||0)>(l.akt||0)){store[e.id]=e;u++}else{s++;continue}
+    pending.add(e.id)}
+  if(!ok)throw new Error('leer');
+  saveLocal();if(db&&pending.size){syncLabel('warte');clearTimeout(wt);wt=setTimeout(flush,300)}
+  return{n,u,s}}
+function exportJson(){return JSON.stringify({format:'trainings-zaehler-export/1',exportiert:Date.now(),einheiten:Object.values(store).filter(e=>!e.geloescht)})}
+async function exportFile(){
+  const txt=exportJson(),name='trainings-zaehler-'+today()+'.json';
+  const done=()=>{set.lastExp=Date.now();try{localStorage.setItem(LSS,JSON.stringify(set))}catch(e){}if(ui.view==='start')renderStart()};
+  if(ART){openSheet(`<h2>Export (JSON)</h2><p class="mute">Kopieren und in der Handy-App unter „Importieren“ einfügen.</p><textarea id="xt" readonly>${esc(txt)}</textarea><div class="bar"><button class="pri" data-a="copy">Kopieren</button><button data-a="close">Schließen</button></div>`);return}
+  const file=new File([txt],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return}}catch(err){if(err&&err.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);done()}
+function showExport(e){openSheet(`<h2>Protokoll Einheit ${esc(e.nr)}</h2><p class="mute">Text im Protokollformat des Projekts. Kopieren und im Chat einfügen oder dem Koordinator geben.</p><textarea id="xt" readonly>${esc(exportText(e))}</textarea><div class="bar"><button class="pri" data-a="copy">Kopieren</button>${ART?'':'<button data-a="xfile">Datei exportieren</button>'}<button data-a="close">Schließen</button></div>`)}
+document.addEventListener('keydown',ev=>{if(ui.view!=='e'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const b=B();if(b.typ!=='x01'||x01Mode(b)==='dart')return;
+  if(/^\d$/.test(ev.key)){if(ui.inp.length<3)ui.inp+=ev.key;render()}else if(ev.key==='Backspace'){ui.inp=ui.inp.slice(0,-1);render()}else if(ev.key==='Enter'&&ui.inp){const val=+ui.inp;ui.inp='';x01Enter(b,x01Mode(b),val)}});
+render();
+}
+</script>
+</body>
+</html>
