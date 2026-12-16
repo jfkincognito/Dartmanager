@@ -152,6 +152,7 @@ th{font-weight:600;color:var(--mute);font-size:13px}
 .list .lrow button:first-child{display:flex;text-align:left;justify-content:space-between;gap:10px;align-items:center;background:transparent;border-radius:0;padding:10px 2px}
 button.x{flex:none;width:44px;background:transparent;color:var(--mute);font-size:18px}
 button.x:hover{color:var(--red)}
+.x.lock{width:44px;text-align:center;font-size:14px;opacity:.45}
 .pcard{border-bottom:1px solid var(--line);padding:10px 0}
 .sboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px}
 .sboard>div{background:var(--key);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;border:3px solid transparent}
@@ -594,7 +595,7 @@ function renderEinheit(){
   h+=`<section class="card"><h2>Notizen</h2><label for="ne">Eigene Einordnung (Stimmung, Gefühl, was auffiel)</label><textarea id="ne">${esc(e.einordnung)}</textarea>
   <label for="np" style="margin-top:10px">Plan, Wünsche, Material, Termine</label><textarea id="np">${esc(e.plan)}</textarea></section>
   <div class="bar"><button data-a="exp" data-v="${esc(e.id)}">Protokoll als Text</button>${e.ende?'<button data-a="refl">Reflexion</button>':''}<button class="pri" data-a="end">${e.ende?'Einheit beendet':'Einheit beenden'}</button></div>
-  ${e.ende?'':'<div class="bar"><button class="small" data-a="abort">Einheit abbrechen (verwerfen)</button></div>'}`;
+  ${e.ende||!delOK(e)?'':'<div class="bar"><button class="small" data-a="abort">Einheit abbrechen (verwerfen)</button></div>'}`;
   const ae=document.activeElement,keep=ae&&(ae.id==='ne'||ae.id==='np')?ae.id:null;
   app.innerHTML=h;
   if(keep){const t=document.getElementById(keep);t.focus();t.setSelectionRange(t.value.length,t.value.length)}
@@ -1050,6 +1051,7 @@ function gAct(a,v){const g=G();
   case'grevanche':gNew(g.typ,Object.assign({},g.opts),g.ps.slice(1).concat(g.ps.slice(0,1)));return true;
   }return false}
 
+const delOK=e=>!!e&&!e.geloescht&&Date.now()-(e.start||0)<24*3600*1000;
 function planChoices(){const L=Object.keys(VAR).map(k=>({v:'t:'+k,t:'Trainer-Vorschlag: '+VAR[k]}));vorlagen.forEach(x=>L.push({v:'v:'+x.id,t:'Vorlage: '+x.name}));L.push({v:'leer',t:'Leer, selbst zusammenstellen'});return L}
 function planFrom(v,d){const p=phaseFor(d);
   if(v.startsWith('t:'))return{quelle:'Trainer-Vorschlag ('+VAR[v.slice(2)]+')',variante:v.slice(2),bl:plan(v.slice(2),p.n)};
@@ -1082,7 +1084,7 @@ function renderStart(){
   <div><label for="fe">Ermüdung (0 frisch – 10 erschöpft)</label><select id="fe"><option value="">–</option>${Array.from({length:11},(_,i)=>`<option value="${i}">${i}</option>`).join('')}</select></div></div>
   ${chk('fk',false,'Koffein in den letzten 3 Stunden')}
   <div class="bar"><button data-a="planer">Plan anpassen</button><button class="pri" data-a="new">Einheit starten</button></div></section>
-  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<div class="lrow"><button data-a="open" data-v="${esc(e.id)}"><span><b>Einheit ${esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc((e.planQuelle||VARN[e.variante]||'').replace(/^Trainer-Vorschlag \((.*)\)$/,'$1'))}${e.ende?'':' · offen'}${e.test?' · Test':''}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)}</small></button><button class="x" data-a="edel" data-v="${esc(e.id)}" aria-label="Einheit löschen">✕</button></div>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
+  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<div class="lrow"><button data-a="open" data-v="${esc(e.id)}"><span><b>Einheit ${esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc((e.planQuelle||VARN[e.variante]||'').replace(/^Trainer-Vorschlag \((.*)\)$/,'$1'))}${e.ende?'':' · offen'}${e.test?' · Test':''}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)}</small></button>${delOK(e)?`<button class="x" data-a="edel" data-v="${esc(e.id)}" aria-label="Einheit löschen">✕</button>`:'<span class="x lock" title="Älter als 24 Stunden, nicht mehr löschbar" aria-label="nicht mehr löschbar"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg></span>'}</div>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
   <section class="card"><h2>Daten austauschen</h2>
   <p class="mute" style="margin:0">${ART?'Datei aus der Handy-App hier importieren. Danach liegen die Einheiten im Projekt beim Koordinator.':'Nach dem Training alle Einheiten als Datei exportieren und in der Claude-Version importieren. So bekommt der Koordinator die Daten.'}</p>
   ${!ART&&chg?`<p class="msg">${chg} ${chg===1?'Einheit':'Einheiten'} seit dem letzten Export geändert.</p>`:''}
@@ -1171,10 +1173,10 @@ function rfAct(a,v){const e=E();
   case'rfa':{const [id,i]=v.split(':'),q=ui.rfF.find(x=>x.id===id);ui.rf[id]=ui.rf[id]===q.o[+i]?undefined:q.o[+i];const sc=document.querySelector('.sheet>div').scrollTop;showReflexion(e);document.querySelector('.sheet>div').scrollTop=sc;return true}
   case'rfsave':e.reflexion=ui.rfF.map(q=>({id:q.id,frage:q.f,antwort:ui.rf[q.id]||null,optionen:q.o}));ui.rfF=null;ui.rf=null;touch(e);closeSheet();render();showExport(e);return true;
   case'rfskip':ui.rfF=null;ui.rf=null;touch(e);closeSheet();render();showExport(e);return true;
-  case'abort':openSheet(`<h2>Einheit abbrechen?</h2><p>Die Einheit wird verworfen und gelöscht. Sie erscheint nicht im Protokoll und nicht beim Koordinator.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(cur)}">Abbrechen und verwerfen</button><button data-a="close">Weiter trainieren</button></div>`);return true;
-  case'edel':{const x=store[v];openSheet(`<h2>Einheit ${esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
-  case'edel2':{const x=store[v];openSheet(`<h2>Wirklich endgültig löschen?</h2><p><b>Einheit ${esc(x?x.nr:'')}${x&&x.datum?' vom '+esc(fmtD(x.datum)):''}</b>${x&&x.bloecke?(n=>' mit '+n+(n===1?' begonnenen Block':' begonnenen Blöcken'))(x.bloecke.filter(b=>b.start).length):''} wird gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Ja, endgültig löschen</button><button class="pri" data-a="close">Nein, behalten</button></div>`);return true}
-  case'edelgo':store[v]={id:v,geloescht:true,akt:Date.now()};saveLocal();pending.add(v);if(db){clearTimeout(wt);wt=setTimeout(flush,300)}
+  case'abort':if(!delOK(e)){nack('Diese Einheit ist älter als 24 Stunden und kann nicht mehr verworfen werden.');return true}openSheet(`<h2>Einheit abbrechen?</h2><p>Die Einheit wird verworfen und gelöscht. Sie erscheint nicht im Protokoll und nicht beim Koordinator.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(cur)}">Abbrechen und verwerfen</button><button data-a="close">Weiter trainieren</button></div>`);return true;
+  case'edel':{const x=store[v];if(!delOK(x)){nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>Einheit ${esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
+  case'edel2':{const x=store[v];if(!delOK(x)){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>Wirklich endgültig löschen?</h2><p><b>Einheit ${esc(x?x.nr:'')}${x&&x.datum?' vom '+esc(fmtD(x.datum)):''}</b>${x&&x.bloecke?(n=>' mit '+n+(n===1?' begonnenen Block':' begonnenen Blöcken'))(x.bloecke.filter(b=>b.start).length):''} wird gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Ja, endgültig löschen</button><button class="pri" data-a="close">Nein, behalten</button></div>`);return true}
+  case'edelgo':if(!delOK(store[v])){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}store[v]={id:v,geloescht:true,akt:Date.now()};saveLocal();pending.add(v);if(db){clearTimeout(wt);wt=setTimeout(flush,300)}
     if(cur===v){cur=null;ui.view='start';if(V.on)voiceStop()}closeSheet();render();ack('Einheit gelöscht');return true;
   }return false}
 
