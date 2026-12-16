@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trainings-Zähler</title>
-<meta name="claude:search" content="Ein Dart-Trainingszähler fürs Handy mit großen Tasten. Man legt eine Trainingseinheit an und erfasst Block für Block: 501 mit Score, Rest oder Dart für Dart, Stellen und Checken, Bob's 27 und Technikserien mit Ausreißer-Richtung. Die App rechnet Rest, Average, Doppelquote und Darts pro Leg und exportiert ein Protokoll als Text. Ähnlich einer Dart-Scorer- oder Darts-Coach-App.">
+<meta name="claude:search" content="Ein Dart-Trainingszähler fürs Handy mit großen Tasten. Man legt eine Trainingseinheit an und erfasst Block für Block: 501 mit Score, Rest oder Dart für Dart, Stellen und Checken, Bob's 27 und Technikserien, per Tippen, Sprache oder Autodarts. Die App rechnet Rest, Average, Doppelquote und Darts pro Leg und exportiert ein Protokoll als Text. Ähnlich einer Dart-Scorer- oder Darts-Coach-App.">
 <meta name="theme-color" content="#141414">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -29,13 +29,17 @@ main{max-width:640px;margin:0 auto;padding:0 14px 40px}
 <body>
 <style>
 .top{background:var(--band);color:var(--cream);border-bottom:6px solid var(--red);box-shadow:0 6px 0 var(--grn)}
-.top div{max-width:640px;margin:0 auto;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.top div{max-width:640px;margin:0 auto;padding:12px 14px 0;display:flex;gap:10px;align-items:center}
+.top .tools{padding:8px 14px 10px;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.top .tools button{min-height:36px;font-size:14px;padding:0 10px}
+.top .tools button[hidden]{display:none}
+.mic.on{background:var(--red)!important;color:#fff!important}.ad.on{background:var(--grn)!important;color:#fff!important}.ad.bad{background:#7a5a1a!important}
 .top h1{font:700 26px/1 "Barlow Condensed",sans-serif;margin:0;flex:1}
 .top button{background:#2a2a2a;color:var(--cream);min-height:40px}
 #sync{font-size:13px;color:#c9c1ad;white-space:nowrap}
 #sync.ok::before{content:"● ";color:#3ccf7d}#sync.lokal::before{content:"● ";color:#e0a03a}#sync.fehler::before{content:"● ";color:var(--red)}
 </style>
-<header class="top"><div><h1 id="ttl">Trainings-Zähler</h1><span id="sync" class="lokal">lokal</span><button data-a="home" id="homeBtn" hidden>Übersicht</button></div></header>
+<header class="top"><div><h1 id="ttl">Trainings-Zähler</h1><span id="sync" class="lokal">lokal</span></div><div class="tools"><button data-a="mic" id="micBtn" class="mic" hidden>Sprache aus</button><button data-a="ad" id="adBtn" class="ad" hidden>Autodarts aus</button><button data-a="home" id="homeBtn" hidden>Übersicht</button></div></header>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
@@ -74,6 +78,9 @@ textarea{min-height:80px;resize:vertical}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .k{font-size:30px;font-weight:600;min-height:62px}
 .k.ok{background:var(--grn);color:#fff}
+.pad4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.k.rst{background:var(--ink);color:var(--bg);font-size:24px}
+.chk .sel{outline:4px solid var(--ink);outline-offset:2px}
 .k.red{background:var(--red);color:#fff;font-size:20px}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
 .quick button{font:600 20px "Barlow Condensed",sans-serif}
@@ -127,18 +134,27 @@ th{font-weight:600;color:var(--mute);font-size:13px}
 .sheet textarea{min-height:50vh;font:13px/1.45 ui-monospace,Menlo,monospace}
 .addl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .addl button{min-height:56px;font-weight:600}
+.redb{background:var(--red);color:#fff}
+.frage{border:2px solid var(--red);border-radius:12px;padding:12px;margin-top:10px}
+.auf{width:100%;min-height:130px;font:700 40px "Barlow Condensed",sans-serif;background:var(--grn);color:#fff;margin-top:4px}
+.warn{background:#ffd84a;color:#141414;border-radius:10px;padding:10px 12px;margin:12px 0 0;font-weight:600}
+.sw{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);min-height:40px;margin:0}
+.sw input{width:22px;height:22px;min-height:0}
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);background:var(--grn);color:#fff;font:700 30px/1.1 "Barlow Condensed",sans-serif;padding:14px 22px;border-radius:14px;z-index:9;max-width:92vw;text-align:center;transition:transform .2s;pointer-events:none}
+.toast.bad{background:var(--red)}.toast.show{transform:translate(-50%,0)}
 </style>
 <div id="sheet"></div>
+<div id="toast" class="toast" role="status" aria-live="assertive"></div>
 
 <script>
 {
+/* ===== Konstanten und Hilfen ===== */
 const STD=[20,16,10,12,6];
 const BAD=new Set([179,178,176,175,173,172,169,166,163]);
 const NOFIN=new Set([169,168,166,165,163,162,159]);
 const CL=[40,60,32,52,20,80,24,84,12,92,100];
 const WEG={40:'D20',32:'D16',20:'D10',24:'D12',12:'D6',60:'S20, D20',52:'S20, D16',80:'T20, D10',84:'T20, D12',92:'T20, D16',100:'T20, D20'};
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
-const WORDS=['passt','links','rechts','hoch','tief'];
 const AUF=['Einbeinstand links (1 min, Fuß schreibt Zahlen)','Einbeinstand rechts (1 min)','Blicksprünge Bull ↔ D20','Blicksprünge D3 ↔ D6','Locker einwerfen'];
 const VAR={voll:'volle Einheit',kurz:'Kurzvariante',zweite:'zweite Einheit am Tag'};
 const LS='dz.einheiten.v1',LSS='dz.settings.v1';
@@ -156,13 +172,16 @@ const wday=s=>WD[new Date(s+'T12:00').getDay()];
 const mins=ms=>Math.max(0,Math.round(ms/60000));
 const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+pad(s%60)};
 
-let store={},set={dartAb:170},db=null,cur=null,undo=[];
-let ui={view:'start',blk:0,inp:'',pref:'score',manual:null,mul:'S',msg:'',info:false,chkMode:'schnell',chkDbl:null,chkRest:null,delAsk:null};
+let store={},db=null,cur=null,undo=[];
+const set={dartAb:0,wake:true,wakeWord:'Zähler',qSpeak:true,qBeep:true,qShow:true,adUrl:'',lastExp:0};
+let ui={view:'start',blk:0,inp:'',pref:'score',manual:null,mul:'S',msg:'',info:false,warn:'',chkMode:'schnell',chkDbl:null,chkRest:null,delAsk:null,lastT:0,lastBlk:null,dqMore:false,coDart:null,coDbl:null};
 try{store=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){store={}}
 try{Object.assign(set,JSON.parse(localStorage.getItem(LSS)||'{}'))}catch(e){}
+if(!set.v3){set.dartAb=0;set.v3=true;try{localStorage.setItem(LSS,JSON.stringify(set))}catch(e){}}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}};
+const saveSet=()=>{try{localStorage.setItem(LSS,JSON.stringify(set))}catch(e){}};
 
-/* ---------- Speichern: lokal + Datenbank ---------- */
+/* ===== Speichern: lokal + Datenbank ===== */
 const pending=new Set();let wt=null,writing=false;
 function syncLabel(s){const el=document.getElementById('sync');el.className=s;el.textContent={ok:'im Projekt gespeichert',lokal:ART?'nur lokal':'auf diesem Gerät',fehler:'Speicherfehler',verbinde:'verbinde …',warte:'speichert …'}[s]||s}
 function touch(e){e.akt=Date.now();saveLocal();pending.add(e.id);if(db){syncLabel('warte');clearTimeout(wt);wt=setTimeout(flush,1200)}}
@@ -175,8 +194,12 @@ async function flush(){
   writing=false;
   if(bad){syncLabel('fehler');clearTimeout(wt);wt=setTimeout(flush,8000)}else if(pending.size){wt=setTimeout(flush,800)}else syncLabel('ok');
 }
+let dict=null,ttsCap=null;
 (async()=>{
-  try{db=window.claude&&claude.use?await claude.use('db'):null}catch(e){db=null}
+  if(!window.claude||!claude.use){syncLabel('lokal');return}
+  claude.use('dictation').then(d=>{dict=d;renderMic()}).catch(()=>{});
+  claude.use('tts').then(t=>{ttsCap=t}).catch(()=>{});
+  try{db=await claude.use('db')}catch(e){db=null}
   if(!db){syncLabel('lokal');return}
   syncLabel('verbinde');
   const t=setTimeout(()=>syncLabel('lokal'),10000);
@@ -189,11 +212,11 @@ async function flush(){
       const ids=new Set(snap.docs.map(d=>d.id));
       for(const id in store)if(!ids.has(id)&&!store[id].geloescht)pending.add(id);
       if(pending.size){clearTimeout(wt);wt=setTimeout(flush,600)}else syncLabel('ok')}
-    if(ch){saveLocal();if(ui.view==='start')render();else if(cur&&store[cur])render()}
+    if(ch){saveLocal();render()}
   },()=>{clearTimeout(t);syncLabel('lokal')});
 })();
 
-/* ---------- Plan ---------- */
+/* ===== Plan ===== */
 function phaseFor(d){
   if(d<='2026-12-20')return{n:1,name:'1 (Technik lernen)'};
   if(d<='2026-12-27')return{n:2,name:'2 (Erschweren)'};
@@ -210,131 +233,318 @@ function plan(v,n){
   if(n===3)return[A,C(10),S(2),B(1),X(5)];
   return[A,C(10),S(3),B(2),X(5)];
 }
-const init=t=>({auf:{ok:[]},check:{reste:[]},tech:{a:[]},x01:{legs:[{a:[]}],offen:[]},bob:{h:[]}})[t];
+const TYPES=['auf','check','tech','x01','bob'];
+const init=t=>({auf:{ok:[]},check:{reste:[],offen:[]},tech:{a:[]},x01:{legs:[{a:[]}],offen:[]},bob:{h:[]}})[t];
 const mkBlock=s=>({id:rid(),typ:s.typ,cfg:s.cfg||{},data:init(s.typ),start:null,ende:null});
 function bt(b){return b.typ==='tech'?b.cfg.art:b.typ==='x01'?'501 · Best of '+(b.cfg.bestOf||5):{auf:'Aufwärmen',check:'Stellen und Checken',bob:"Bob's 27"}[b.typ]}
 function nextNr(){let m=2;for(const id in store){const e=store[id];if(!e.geloescht&&e.nr>m)m=e.nr}return m+1}
 const E=()=>store[cur];
 const B=()=>E().bloecke[ui.blk];
 
-/* ---------- Dart-Hilfen ---------- */
+/* ===== Darts ===== */
 const dv=(f,z)=>f==='M'?0:z===25?(f==='D'?50:25):z*({S:1,D:2,T:3}[f]);
 const dl=d=>d.f==='M'?'0':d.z===25?(d.f==='D'?'Bull':'25'):d.f+d.z;
 const ziel=r=>r===50?'Bull':(r<=40&&r>=2&&r%2===0?'D'+r/2:null);
 const isStd=z=>z&&z!=='Bull'&&STD.includes(+z.slice(1));
-function mkDart(f,z,r0){const v=dv(f,z),zi=ziel(r0),d={f,z,v,t:Date.now()};
-  if(zi){d.ziel=zi;d.drin=zi==='Bull'?(f==='D'&&z===25):(f==='D'&&z===r0/2)}return d}
-const isDbl=d=>d.f==='D';
+const inRange=r=>r>=2&&r<=170&&!NOFIN.has(r);
+const dSay=d=>d.ziel?(d.drin?d.ziel+' drin':d.ziel+' daneben'+(d.f!=='M'?' ('+dl(d)+')':'')):(d.f==='M'?'daneben':dl(d));
+function mkDart(f,z,r0,ex){const v=dv(f,z),zi=ziel(r0),d={f,z,v,t:Date.now()};
+  if(zi){d.ziel=zi;d.drin=zi==='Bull'?(f==='D'&&z===25):(f==='D'&&z===r0/2)}
+  if(ex)Object.assign(d,ex);return d}
 
-/* ---------- 501 ---------- */
+/* ===== 501 ===== */
 const lastLeg=b=>b.data.legs[b.data.legs.length-1];
 const legRest=l=>l.a.length?l.a[l.a.length-1].rest:501;
-function legStats(l){let darts=0,pts=0,after=0,miss=false,att=[];
+function legStats(l){let darts=0,pts=0,after=0,miss=false,att=[],unvoll=false,rs=501;
   for(const a of l.a){
     if(a.d){for(const d of a.d){darts++;if(miss)after++;if(d.ziel){att.push(d);if(!d.drin&&isStd(d.ziel))miss=true}}}
-    else{darts+=a.n;if(miss)after+=a.n}
-    pts+=a.s}
-  return{darts,pts,avg:darts?pts/darts*3:0,att,after:miss?after:null,fertig:legRest(l)===0}}
-function x01Mode(b){const l=lastLeg(b),key=b.data.legs.length+'-'+l.a.length;
+    else{darts+=a.n;const q=a.dq||[];
+      if(miss){after+=a.n;q.forEach(x=>att.push(x))}
+      else for(let k=0;k<q.length;k++){att.push(q[k]);if(!miss&&!q[k].drin&&isStd(q[k].ziel)){miss=true;after+=q.length-k-1}}
+      if(!a.dq&&inRange(rs))unvoll=true}
+    pts+=a.s;rs=a.rest}
+  return{darts,pts,avg:darts?pts/darts*3:0,att,after:miss?after:null,fertig:legRest(l)===0,unvoll}}
+function x01Mode(b){
+  if(AD.on)return'dart';
+  const l=lastLeg(b),key=b.data.legs.length+'-'+l.a.length;
   if((b.data.offen||[]).length)return'dart';
   if(ui.manual&&ui.manual.key===key)return ui.manual.mode;
-  const r=legRest(l);if(r<=set.dartAb&&!NOFIN.has(r))return'dart';
-  return ui.pref}
+  const r=legRest(l);if(set.dartAb&&r<=set.dartAb&&inRange(r))return'dart';
+  return'score'}
+const frageOffen=b=>b.typ==='x01'&&b.data.frage!=null;
+function fq(b){let f=b.data.frage;if(typeof f==='number')f={l:b.data.legs.length-1,i:f};const l=b.data.legs[f.l];return{f,l,a:l&&l.a[f.i]}}
+const minDarts=r=>ziel(r)?1:r<=110?2:3;
 function pushVisit(b,v){const l=lastLeg(b);v.t=Date.now();l.a.push(v);ui.manual=null;
-  if(v.rest===0){b.data.legs.push({a:[]});say('Leg '+(b.data.legs.length-1)+' gecheckt mit Dart '+v.n+' der Aufnahme.',true)}}
+  if(v.rest===0)b.data.legs.push({a:[]})}
 function x01Enter(b,mode,val){
+  if(frageOffen(b))return nack('Erst sagen, wie viele Darts aufs Doppel gingen.');
+  if((b.data.offen||[]).length)return nack('Aufnahme läuft Dart für Dart. Bitte so beenden.');
   const r=legRest(lastLeg(b));let s=val;
-  if(mode==='rest'){if(val>r)return say('Rest '+val+' ist größer als der alte Rest '+r+'. Geworfen oder Rest?');s=r-val}
-  if(s>180||BAD.has(s))return say('Unmöglicher Score: '+s+'.');
+  if(mode==='rest'){if(val>r)return nack('Rest '+val+' ist größer als der alte Rest '+r+'. Geworfen oder Rest?');s=r-val}
+  if(s>180||BAD.has(s))return nack('Unmöglicher Score: '+s+'.');
   const nr=r-s;
-  if(nr===0){ui.manual={key:b.data.legs.length+'-'+lastLeg(b).a.length,mode:'dart'};return say('Finish: bitte Dart für Dart eingeben.')}
-  snap();
-  if(nr<0||nr===1){pushVisit(b,{s:0,n:3,rest:r,bust:true});say('Überworfen. Rest bleibt '+r+'.')}
-  else{pushVisit(b,{s,n:3,rest:nr});say('notiert · Rest '+nr,true)}
-  commit()}
-function x01Dart(b,f,z){
-  const l=lastLeg(b),r=legRest(l),of=b.data.offen;
+  if(nr===0){if(!inRange(r))return nack('Rest '+r+' geht nicht mit drei Darts.');
+    snap();const fast=isFast(),li=b.data.legs.length-1;pushVisit(b,{s:r,n:3,rest:0,fast});
+    b.data.frage={l:li,i:b.data.legs[li].a.length-1,co:true};ui.dqMore=false;ui.coDart=minDarts(r)===3?3:null;ui.coDbl=ziel(r);commit();
+    return ack('gecheckt! Mit welchem Dart, auf welches Doppel?','Gecheckt!')}
+  snap();const fast=isFast();
+  if(nr<0||nr===1)pushVisit(b,{s:0,n:3,rest:r,bust:true,fast});
+  else pushVisit(b,{s,n:3,rest:nr,fast});
+  if(inRange(r)){b.data.frage={l:b.data.legs.length-1,i:lastLeg(b).a.length-1};ui.dqMore=false;commit();
+    return ack(nr<0||nr===1?'überworfen, Rest '+r+'. Darts aufs Doppel?':'notiert, Rest '+nr+'. Darts aufs Doppel?','Darts aufs Doppel?')}
+  commit();ack(nr<0||nr===1?'überworfen, Rest '+r:'notiert, Rest '+nr)}
+function dqAdd(b,z){const {f,a}=fq(b);if(!a)return;
+  if((a.dqTmp||[]).length>=(f.co?2:3))return nack(f.co?'Höchstens zwei verfehlte Doppel vor dem Checkout.':'Mehr als drei Darts gehen nicht.');
+  snap();a.dqTmp=a.dqTmp||[];
+  a.dqTmp.push({ziel:z,drin:false,t:Date.now()});commit();ack(z+' daneben, notiert')}
+function coDone(b){const {a}=fq(b);if(!a)return;const k=ui.coDart,z=ui.coDbl,m=a.dqTmp||[];
+  if(!k||!z)return nack(!k?'Mit welchem Dart?':'Auf welches Doppel?');
+  if(m.length>k-1)return nack('Mit Dart '+k+' gehen höchstens '+(k-1)+' Fehlversuche davor.');
+  snap();a.n=k;a.dq=[...m,{ziel:z,drin:true,t:Date.now()}];delete a.dqTmp;b.data.frage=null;ui.coDart=ui.coDbl=null;commit();
+  ack('gecheckt auf '+z+' mit Dart '+k+'. Leg '+(b.data.legs.length-1)+' fertig.','Gecheckt!')}
+function dqDone(b,none){const {a}=fq(b);if(!a)return;snap();
+  a.dq=none?[]:(a.dqTmp||[]);delete a.dqTmp;b.data.frage=null;commit();
+  ack(a.dq.length?a.dq.length+(a.dq.length===1?' Dart':' Darts')+' aufs Doppel, Rest '+a.rest:'kein Doppel, Rest '+a.rest)}
+function x01Dart(b,f,z,ex){
+  if(frageOffen(b))return nack('Erst die Doppelfrage beantworten: keiner oder welche Doppel.');
+  const l=lastLeg(b),r=legRest(l);b.data.offen=b.data.offen||[];const of=b.data.offen;
   const r0=r-of.reduce((s,d)=>s+d.v,0);
-  if(z===25&&f==='T')return say('Triple-Bull gibt es nicht.');
-  snap();const d=mkDart(f,z,r0);of.push(d);const nr=r0-d.v;
-  if(nr===0&&isDbl(d)){pushVisit(b,{s:r,n:of.length,rest:0,d:of.slice()});b.data.offen=[]}
-  else if(nr<2){pushVisit(b,{s:0,n:of.length,rest:r,bust:true,d:of.slice()});b.data.offen=[];say('Überworfen. Rest bleibt '+r+'.')}
-  else if(of.length===3){const s=r-nr;pushVisit(b,{s,n:3,rest:nr,d:of.slice()});b.data.offen=[];say('notiert · Rest '+nr,true)}
-  else ui.msg='';
-  ui.mul='S';commit()}
-function x01Bust(b){const l=lastLeg(b),r=legRest(l),of=b.data.offen||[];snap();
-  pushVisit(b,{s:0,n:of.length||3,rest:r,bust:true,d:of.length?of.slice():undefined});b.data.offen=[];say('Überworfen. Rest bleibt '+r+'.');commit()}
+  if(z===25&&f==='T')return nack('Triple-Bull gibt es nicht.');
+  snap();const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
+  if(nr===0&&f==='D'){pushVisit(b,{s:r,n:of.length,rest:0,d:of.slice()});b.data.offen=[];commit();ack('gecheckt auf '+dl(d)+' mit Dart '+of.length+'. Leg '+(b.data.legs.length-1)+' fertig.','Gecheckt!')}
+  else if(nr<2){pushVisit(b,{s:0,n:of.length,rest:r,bust:true,d:of.slice()});b.data.offen=[];commit();ack('überworfen, Rest '+r)}
+  else if(of.length===3){pushVisit(b,{s:r-nr,n:3,rest:nr,d:of.slice()});b.data.offen=[];commit();ack('notiert, Rest '+nr)}
+  else{commit();ack(dSay(d)+', Rest '+nr,null,true)}}
+function x01Bust(b){
+  if(frageOffen(b))return nack('Erst die Doppelfrage beantworten.');
+  const l=lastLeg(b),r=legRest(l),of=b.data.offen||[];snap();
+  if(of.length)pushVisit(b,{s:0,n:of.length,rest:r,bust:true,d:of.slice()});
+  else{pushVisit(b,{s:0,n:3,rest:r,bust:true});if(inRange(r)){b.data.frage={l:b.data.legs.length-1,i:l.a.length-1};b.data.offen=[];commit();return ack('überworfen, Rest '+r+'. Darts aufs Doppel?','Darts aufs Doppel?')}}
+  b.data.offen=[];commit();ack('überworfen, Rest '+r)}
 
-/* ---------- Stellen und Checken ---------- */
+/* ===== Stellen und Checken ===== */
 function chkCur(b){const i=b.data.reste.length;const r=ui.chkRest??CL[i%CL.length];return{i,r}}
 function chkDblDefault(r){const w=WEG[r];if(w){const m=w.match(/D(\d+)$/);return m?'D'+m[1]:null}return ziel(r)}
-function chkDone(b,rec){snap();rec.t=Date.now();b.data.reste.push(rec);b.data.offen=[];ui.chkRest=null;ui.chkDbl=null;commit()}
-function chkDart(b,f,z){const {r}=chkCur(b);b.data.offen=b.data.offen||[];const of=b.data.offen;
-  if(z===25&&f==='T')return say('Triple-Bull gibt es nicht.');
-  snap();const r0=r-of.reduce((s,d)=>s+d.v,0);const d=mkDart(f,z,r0);of.push(d);const nr=r0-d.v;ui.mul='S';
-  if(nr===0&&isDbl(d)){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:true,mitDart:darts.length,doppel:dl(d),t:Date.now()});ui.chkRest=null;say('Gecheckt: '+r+' auf '+dl(d)+' mit Dart '+darts.length+'.',true)}
-  else if(nr<2||of.length===3){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:false,mitDart:null,doppel:null,bust:nr<2,t:Date.now()});ui.chkRest=null;say(nr<2?'Überworfen, nicht gecheckt.':'Nicht gecheckt.')}
-  commit()}
+function chkResult(b,k,dd){const {r}=chkCur(b);if((b.data.offen||[]).length)return nack('Rest läuft Dart für Dart.');
+  if(k===1&&r>50)return nack('Rest '+r+' geht nicht mit einem Dart.');
+  snap();b.data.reste.push({rest:r,modus:'schnell',gecheckt:k>0,mitDart:k||null,doppel:k?(dd||chkDblDefault(r)):null,t:Date.now(),fast:isFast()});ui.chkRest=null;ui.chkDbl=null;commit();
+  ack(k?'gecheckt mit Dart '+k:'nicht gecheckt')}
+function chkDart(b,f,z,ex){const {r}=chkCur(b);b.data.offen=b.data.offen||[];const of=b.data.offen;
+  if(z===25&&f==='T')return nack('Triple-Bull gibt es nicht.');
+  snap();const r0=r-of.reduce((s,d)=>s+d.v,0);const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
+  if(nr===0&&f==='D'){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:true,mitDart:darts.length,doppel:dl(d),t:Date.now()});ui.chkRest=null;commit();ack('gecheckt auf '+dl(d)+' mit Dart '+darts.length)}
+  else if(nr<2||of.length===3){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:false,mitDart:null,doppel:null,bust:nr<2,t:Date.now()});ui.chkRest=null;commit();ack(nr<2?'überworfen, nicht gecheckt':'nicht gecheckt')}
+  else{commit();ack(dSay(d)+', Rest '+nr,null,true)}}
 
-/* ---------- Undo ---------- */
+/* ===== Bob's 27 und Technik ===== */
+function bobHit(b,n,ex){if(b.data.h.length>=21)return nack("Bob's 27 ist fertig.");snap();b.data.h.push(n);if(ex)(b.data.d=b.data.d||[]).push(ex);
+  b.data.fast=b.data.fast||[];if(isFast())b.data.fast.push(b.data.h.length-1);
+  commit();const s=bobStats(b),i=b.data.h.length;ack('notiert, Stand '+s.s+(i<21?', nächstes '+(i<20?'Doppel '+(i+1):'Bull'):'. Fertig.'))}
+function techAuf(b,ex){snap();const a={t:Date.now()};if(ex)a.d=ex;b.data.a.push(a);commit();const n=b.data.a.length;
+  ack(n%5===0?'Serie '+n/5+' fertig. Pause.':'Aufnahme '+(n%5)+' von 5',null,true)}
+
+/* ===== Undo, Fehltipp, Quittung ===== */
 function snap(){const b=B();undo.push({e:cur,i:ui.blk,data:JSON.stringify(b.data)});if(undo.length>80)undo.shift()}
-function doUndo(){const u=undo.pop();if(!u||u.e!==cur)return say('Nichts zum Zurücknehmen.');ui.blk=u.i;E().bloecke[u.i].data=JSON.parse(u.data);ui.manual=null;say('Zurückgenommen.',true);touch(E());render()}
+function doUndo(){const u=undo.pop();if(!u||u.e!==cur)return nack('Nichts zum Zurücknehmen.');ui.blk=u.i;E().bloecke[u.i].data=JSON.parse(u.data);ui.manual=null;ui.warn='';touch(E());render();ack('zurückgenommen')}
+function isFast(){const n=Date.now(),f=ui.lastBlk===ui.blk&&n-ui.lastT<1000;ui.lastT=n;ui.lastBlk=ui.blk;
+  ui.warn=f?'Zwei Eingaben in unter 1 Sekunde. Fehltipp? Dann „Rückgängig“.':'';return f||undefined}
 function commit(){const b=B();if(!b.start)b.start=Date.now();if(b.ende)b.ende=null;touch(E());render()}
-function say(m,info){ui.msg=m;ui.info=!!info;render()}
+let toastT=null;
+function toast(t,ok){const el=document.getElementById('toast');if(!el)return;el.textContent=t;el.className='toast show'+(ok?'':' bad');clearTimeout(toastT);toastT=setTimeout(()=>el.className='toast',1800)}
+let ac=null;
+function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);
+  o.frequency.value=ok?880:220;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+(ok?.12:.35));o.start();o.stop(ac.currentTime+(ok?.12:.35))}catch(e){}}
+function speak(t){
+  if(!set.qSpeak||!V.on)return;
+  try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=1.1;speechSynthesis.speak(u);return}}catch(e){}
+  if(ttsCap)ttsCap.speak(t,{language:'de'}).catch(()=>{})}
+function ack(t,show,quiet){ui.msg=t;ui.info=true;render();if(set.qShow)toast(show||t,true);if(set.qBeep&&!quiet)beep(true);speak(t)}
+function nack(t){ui.msg=t;ui.info=false;render();if(set.qShow)toast(t,false);if(set.qBeep)beep(false);speak(t)}
 
-/* ---------- Statistik ---------- */
+/* ===== Statistik ===== */
 function dblStats(e){const m={};const add=d=>{if(!d.ziel)return;const k=d.ziel;m[k]=m[k]||{n:0,h:0};m[k].n++;if(d.drin)m[k].h++};
-  for(const b of e.bloecke){if(b.typ==='x01')for(const l of b.data.legs)for(const a of l.a)(a.d||[]).forEach(add);
+  for(const b of e.bloecke){if(b.typ==='x01')for(const l of b.data.legs){const s=legStats(l);if(!s.unvoll)s.att.forEach(add)}
     if(b.typ==='check')for(const r of b.data.reste)(r.darts||[]).forEach(add)}
   return m}
 const fmtDbl=m=>Object.keys(m).sort((a,b)=>(+b.slice(1)||99)-(+a.slice(1)||99)).map(k=>k+' '+m[k].h+'/'+m[k].n).join(', ');
 function bobStats(b){let s=27,hi=27,hiAt='',hits=0;b.data.h.forEach((h,i)=>{const v=i<20?2*(i+1):50;s+=h?h*v:-v;hits+=h;if(s>hi){hi=s;hiAt=i<20?'D'+(i+1):'Bull'}});return{s,hi,hiAt,hits,n:b.data.h.length}}
 const bdur=b=>b.start?((b.ende||Date.now())-b.start):0;
 
-/* ---------- Export ---------- */
+/* ===== Export ===== */
 function exportText(e){
   const L=[],tot=(e.ende||Date.now())-e.start;
   L.push(`# Einheit ${e.nr} – ${wday(e.datum)} ${fmtD(e.datum)}`,'');
-  L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${VAR[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Trainings-Zähler (Tippen)`,'');
+  L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${VAR[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Trainings-Zähler`,'');
   L.push('## Blöcke');
   for(const b of e.bloecke){if(b.typ==='x01')continue;
     const t=b.start?` (${mins(bdur(b))} min)`:'';
     if(!b.start){L.push(`- ${bt(b)}: nicht gemacht.`);continue}
     if(b.typ==='auf')L.push(`- Aufwärmen${t}: ${b.data.ok.length?b.data.ok.map(i=>AUF[i].replace(/ \(.*\)/,'')).join(', '):'ohne Häkchen'}.`);
-    if(b.typ==='check'){const R=b.data.reste,g=R.filter(r=>r.gecheckt);const one=R.filter(r=>!/,/.test(WEG[r.rest]||'D'));
-      L.push(`- Stellen und Checken${t}: **${g.length}/${R.length} gecheckt** (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')).join('; ')+'.')}
-    if(b.typ==='tech'){const a=b.data.a,c={};a.forEach(x=>c[x.w]=(c[x.w]||0)+1);
-      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/5)} Serien, ${a.length} Aufnahmen. `+WORDS.map(w=>w+' '+(c[w]||0)).join(', ')+'. Folge: '+a.map(x=>x.w).join(', ')+'.')}
+    if(b.typ==='check'){const R=b.data.reste,g=R.filter(r=>r.gecheckt);const one=R.filter(r=>!/,/.test(WEG[r.rest]||'D'));const fz=R.filter(r=>r.fast).length;
+      L.push(`- Stellen und Checken${t}: **${g.length}/${R.length} gecheckt** (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')+(r.fast?' (Eingabe <1 s nach der vorigen)':'')).join('; ')+'.'+(fz?` ${fz} Eingabe(n) sehr schnell hintereinander, evtl. Fehltipp.`:''))}
+    if(b.typ==='tech'){const a=b.data.a,c={};a.forEach(x=>{if(x.w)c[x.w]=(c[x.w]||0)+1});const ws=Object.keys(c);
+      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/5)} Serien, ${a.length} Aufnahmen`+(ws.length?' (alte Erfassung mit Wörtern: '+ws.map(w=>w+' '+c[w]).join(', ')+')':'')+'.')}
     if(b.typ==='bob'){const s=bobStats(b);L.push(`- Bob's 27${t}: Endstand ${s.s}, siehe Messwerte.`)}
   }
   for(const b of e.bloecke.filter(b=>b.typ==='x01'&&b.start)){
     L.push('',`## 501 (${bt(b)}, ${mins(bdur(b))} min)`,'','| Leg | Darts | Average | Doppelversuche | Darts nach erstem verpassten Standarddoppel | Bemerkung |','|---|---|---|---|---|---|');
-    let D=0,P=0;
-    b.data.legs.forEach((l,i)=>{if(!l.a.length)return;const s=legStats(l);D+=s.darts;P+=s.pts;
+    let D=0,P=0,uv=0;
+    b.data.legs.forEach((l,i)=>{if(!l.a.length)return;const s=legStats(l);D+=s.darts;P+=s.pts;if(s.unvoll)uv++;
       const g={};s.att.forEach(d=>{g[d.ziel]=g[d.ziel]||{n:0,h:0};g[d.ziel].n++;if(d.drin)g[d.ziel].h++});
-      const dv=Object.keys(g).map(k=>`${k}: ${g[k].n} ${g[k].n===1?'Dart':'Darts'}, ${g[k].h?'getroffen':'verfehlt'}`).join('; ')||'–';
-      const hi=l.a.filter(a=>a.s>=100).map(a=>a.s),bu=l.a.filter(a=>a.bust).length,last=l.a[l.a.length-1];
-      const bem=[hi.length?hi.join(', '):'',bu?bu+'× überworfen':'',s.fertig?'Checkout '+last.s:'nicht beendet'].filter(Boolean).join('; ');
-      L.push(`| ${i+1} | ${s.darts} | ${de(s.avg)} | ${dv} | ${s.after??'–'} | ${bem} |`)});
+      const dvs=s.unvoll?'unvollständig erfasst':(Object.keys(g).map(k=>`${k}: ${g[k].n} ${g[k].n===1?'Dart':'Darts'}, ${g[k].h?'getroffen':'verfehlt'}`).join('; ')||'–');
+      const hi=l.a.filter(a=>a.s>=100).map(a=>a.s),bu=l.a.filter(a=>a.bust).length,last=l.a[l.a.length-1],fz=l.a.filter(a=>a.fast).length;
+      const bem=[hi.length?hi.join(', '):'',bu?bu+'× überworfen':'',s.fertig?'Checkout '+last.s:'nicht beendet',fz?fz+' Eingabe(n) <1 s, evtl. Fehltipp':''].filter(Boolean).join('; ');
+      L.push(`| ${i+1} | ${s.darts} | ${de(s.avg)} | ${dvs} | ${s.unvoll?'–':(s.after??'–')} | ${bem} |`)});
     L.push(`| Gesamt | ${D} | ${D?de(P/D*3):'–'} | | | ${b.data.legs.filter(l=>legStats(l).fertig).length} Legs gecheckt |`);
+    if(uv)L.push('',`${uv} Leg(s) am Leg-Ende nicht vollständig erfasst; diese Legs zählen nicht zur Doppelquote.`);
   }
   L.push('','## Messwerte');
   const bobs=e.bloecke.filter(b=>b.typ==='bob'&&b.data.h.length);
   if(!bobs.length)L.push("- Bob's 27: nicht gemacht.");
   bobs.forEach(b=>{const s=bobStats(b);L.push(`- Bob's 27: **Endstand ${s.s}** (${s.n}/21 Runden). Treffer je Doppel D1–D20, Bull: ${b.data.h.join(', ')}. Zusammen ${s.hits} Treffer bei ${s.n*3} Darts (${s.n?Math.round(s.hits/(s.n*3)*100):0} %). Höchststand ${s.hi}${s.hiAt?' nach '+s.hiAt:''}.`)});
-  const m=dblStats(e);L.push('- Doppelquote (Dart für Dart erfasst, 501 und Checken): '+(fmtDbl(m)||'keine Daten')+'.');
+  const m=dblStats(e);L.push('- Doppelquote (nur vollständig erfasste Aufnahmen, 501 und Checken Dart für Dart): '+(fmtDbl(m)||'keine Daten')+'.');
   L.push('','## Einordnung des Spielers',e.einordnung||'–','','## Gesagt über Plan, Wünsche, Material, Termine',e.plan||'–');
   L.push('','## Offene Punkte für den Koordinator');
   const std=STD.map(z=>'D'+z).filter(k=>m[k]).map(k=>`${k} ${m[k].h}/${m[k].n}`);
   L.push('- Standarddoppel: '+(std.join(', ')||'keine Versuche erfasst')+'.');
+  const src=new Set();e.bloecke.forEach(b=>JSON.stringify(b.data).includes('"src":"ad"')&&src.add(bt(b)));
+  if(src.size)L.push('- Mit Autodarts erfasst: '+[...src].join(', ')+' (Trefferpositionen in den Rohdaten).');
   L.push(`- Rohdaten pro Dart: Datenbank des Trainings-Zählers, Dokument einheiten/${e.id}.`);
   return L.join('\n')}
 
-/* ---------- Render ---------- */
+/* ===== Sprache ===== */
+const V={on:false,rec:null,armed:0,ask:null,junk:[],hintT:0,kind:null,heard:''};
+const U={null:0,ein:1,eins:1,eine:1,einen:1,zwei:2,zwo:2,drei:3,vier:4,'fünf':5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,'zwölf':12,dreizehn:13,vierzehn:14,'fünfzehn':15,sechzehn:16,siebzehn:17,achtzehn:18,neunzehn:19};
+const T={zwanzig:20,'dreißig':30,dreissig:30,vierzig:40,'fünfzig':50,sechzig:60,siebzig:70,achtzig:80,neunzig:90};
+const ORD={ersten:1,erste:1,erstem:1,zweiten:2,zweite:2,zweitem:2,dritten:3,dritte:3,drittem:3};
+function n99(w){if(w==='')return 0;if(w in U)return U[w];if(w in T)return T[w];const i=w.indexOf('und');if(i>0){const a=U[w.slice(0,i)],b=T[w.slice(i+3)];if(a!=null&&b!=null)return a+b}return null}
+function deNum(w){if(/^\d+$/.test(w))return +w;if(w in ORD)return ORD[w];const h=w.indexOf('hundert');
+  if(h>=0){const p=w.slice(0,h),q=w.slice(h+7).replace(/^und/,'');const a=p===''||p==='ein'||p==='ein'?1:U[p];const b=n99(q);return a!=null&&b!=null?a*100+b:null}
+  return n99(w)}
+function norm(t){t=t.toLowerCase().replace(/[.,!?;:"]/g,' ').replace(/-/g,' ');
+  t=t.split(/\s+/).filter(Boolean).map(w=>{const n=deNum(w);return n!=null&&!/^(ein|eine|einen)$/.test(w)?String(n):w}).join(' ');
+  t=' '+t.replace(/\b(bull'?s ?eye|bullseye|bulls)\b/g,'bull')+' ';
+  t=t.replace(/\b(d|doppel|double|doppelt)\s?(\d+)\b/g,'doppel $2').replace(/\b(t|triple|tripel|dreifach)\s?(\d+)\b/g,'triple $2').replace(/\b(s|single|einfach|einfache)\s?(\d+)\b/g,'single $2');
+  return t.trim().replace(/\s+/g,' ')}
+function voiceSupport(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)&&!ART?'native':(dict?'dict':null)}
+function renderMic(){const b=document.getElementById('micBtn');if(!b)return;const s=voiceSupport();b.hidden=!s||ui.view!=='e';b.textContent=V.on?'Sprache an':'Sprache aus';b.className=V.on?'mic on':'mic'}
+let wakeLock=null;
+async function keepAwake(on){try{if(on&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen');else if(wakeLock){wakeLock.release();wakeLock=null}}catch(e){}}
+function voiceStart(){
+  const s=voiceSupport();if(!s)return nack('Spracheingabe geht in diesem Browser nicht.');
+  V.on=true;V.kind=s;
+  if(s==='native'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const r=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=false;r.maxAlternatives=3;
+    r.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal){const alts=[...ev.results[i]].map(x=>x.transcript);heard(alts)}};
+    r.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){V.on=false;renderMic();nack('Mikrofon nicht erlaubt.')}};
+    r.onend=()=>{if(V.on)setTimeout(()=>{try{r.start()}catch(e){}},250)};
+    V.rec=r;try{r.start()}catch(e){}}
+  else{dict.onFinal(({text})=>heard([text]));dict.onState(({state})=>{if(state==='idle'&&V.on){V.on=false;renderMic()}});dict.start().catch(()=>{V.on=false;renderMic()})}
+  keepAwake(true);renderMic();
+  ack(set.wake?'Sprache an. Mit „'+set.wakeWord+'“ beginnen.':'Sprache an.')}
+function voiceStop(){V.on=false;try{V.rec&&V.rec.stop()}catch(e){}V.rec=null;if(V.kind==='dict'&&dict)dict.stop().catch(()=>{});keepAwake(false);renderMic();toast('Sprache aus',true)}
+function heard(alts){
+  const raw=alts[0]||'';V.heard=raw;const lh=document.getElementById('heard');if(lh)lh.textContent='Gehört: „'+raw+'“';
+  if(ui.view!=='e')return;
+  const ww=norm(set.wakeWord).trim();
+  for(const alt of alts){let t=norm(alt);
+    if(set.wake){const i=t.indexOf(ww);
+      if(i<0){if(Date.now()>V.armed)continue}
+      else{t=t.slice(i+ww.length).trim();if(!t){V.armed=Date.now()+6000;beep(true);return}}}
+    V.armed=0;if(command(t))return}
+  const wakeSeen=alts.some(a=>norm(a).includes(ww));
+  if(set.wake&&!wakeSeen&&Date.now()>V.armed){foreign(raw);return}
+  nack('Nicht verstanden. Nochmal.')}
+function foreign(raw){const n=Date.now();if(raw.split(/\s+/).length<3)return;V.junk=V.junk.filter(x=>n-x<20000);V.junk.push(n);
+  if(V.junk.length>=3&&n-V.hintT>120000){V.hintT=n;ui.warn='Fremde Stimmen im Hintergrund? Stream oder Fernseher aus.';render();toast('Fremde Stimmen? Stream aus.',false)}}
+function command(t){
+  const b=B(),has=re=>re.test(t),num=()=>{const m=t.match(/\b(\d+)\b/);return m?+m[1]:null};
+  if(has(/\b(rückgängig|zurück|korrektur|storno)\b/)){doUndo();return true}
+  if(has(/\b(nächster block|block fertig|block beenden)\b/)){act('bdone');return true}
+  if(V.ask&&Date.now()-V.ask.t<10000){const a=V.ask;
+    if(a.type==='num'&&has(/\b(geworfen|gemacht|score)\b/)){V.ask=null;x01Enter(b,'score',a.n);return true}
+    if(a.type==='num'&&has(/\brest\b/)){V.ask=null;x01Enter(b,'rest',a.n);return true}
+    if(a.type==='dbl'&&has(/\b(drin|getroffen|treffer|ja)\b/)){V.ask=null;dartIn(b,'D',a.z);return true}
+    if(a.type==='dbl'&&has(/\b(daneben|vorbei|verfehlt|außen|nein)\b/)){V.ask=null;dartIn(b,'M',0);return true}}
+  V.ask=null;
+  if(b.typ==='bob'){const n=has(/\b(keinen|keiner|nichts)\b/)?0:num();if(n!=null&&n<=3){bobHit(b,n);return true}return false}
+  if(b.typ==='tech'){if(has(/\b(aufnahme|weiter|ok|okay|passt|fertig|gut|ja|next)\b/)){techAuf(b);return true}return false}
+  if(b.typ==='auf')return false;
+  if(b.typ==='x01'&&frageOffen(b)&&fq(b).f.co){let ok=false;
+    const mz=t.match(/doppel (\d+)|\bbull\b/);
+    if(mz&&has(/\b(daneben|vorbei|verfehlt)\b/)){dqAdd(b,mz[1]?'D'+mz[1]:'Bull');return true}
+    const md=t.match(/(mit (dem )?|dart )(\d)\b/)||t.match(/^(\d)$/);if(md){const k=+md[md.length-1];if(k>=1&&k<=3){ui.coDart=k;ok=true}}
+    if(mz){ui.coDbl=mz[1]?'D'+mz[1]:'Bull';ok=true}
+    if(ui.coDart&&ui.coDbl&&(ok||has(/\b(fertig|ja)\b/))){coDone(b);return true}
+    if(ok){render();ack(ui.coDart?'Auf welches Doppel?':'Mit welchem Dart?');return true}
+    return false}
+  if(b.typ==='x01'&&frageOffen(b)){
+    if(has(/\b(keiner|keine|kein doppel|0 darts|null darts)\b/)||t.trim()==='0'){dqDone(b,true);return true}
+    const m=t.match(/doppel (\d+)|\bbull\b/);if(m){const z=m[1]?'D'+m[1]:'Bull';dqAdd(b,z);if(has(/\b(fertig|das wars|das war's|ende)\b/))dqDone(b,false);return true}
+    if(has(/\b(fertig|das wars|ende)\b/)){dqDone(b,false);return true}
+    return false}
+  if(b.typ==='check'){
+    if(has(/\bnicht gecheckt\b|\bkein check\b|\bnicht geschafft\b/)){chkResult(b,0);return true}
+    const m=t.match(/gecheckt mit (dem )?(\d)/);if(m){const d2=t.match(/doppel (\d+)|\bbull\b/);chkResult(b,+m[2],d2?(d2[1]?'D'+d2[1]:'Bull'):null);return true}}
+  if(b.typ==='x01'&&has(/\b(überworfen|bust|überwerfen)\b/)){x01Bust(b);return true}
+  if(b.typ==='x01'&&has(/\bgecheckt\b/)&&x01Mode(b)!=='dart'){const r0=legRest(lastLeg(b));x01Enter(b,'score',r0);if(frageOffen(b)&&has(/mit|doppel|bull/))command(t);return true}
+  // einzelne Darts
+  let m;
+  if((m=t.match(/doppel (\d+)|\bbull\b/))&&(has(/\b(drin|getroffen|daneben|vorbei|verfehlt|außen|single|einfach)\b/)||has(/\bbull\b/))){
+    const z=m[1]?+m[1]:25;if(z<1||(z>20&&z!==25))return false;
+    if(has(/\b(drin|getroffen)\b/)||(z===25&&!has(/\b(daneben|vorbei|verfehlt|außen|single)\b/))){dartIn(b,'D',z);return true}
+    if(has(/\b(single|einfach)\b/)){dartIn(b,'S',z);return true}
+    dartIn(b,'M',0);return true}
+  if((m=t.match(/doppel (\d+)/))){const z=+m[1];if(z>=1&&z<=20){V.ask={type:'dbl',z,t:Date.now()};nack('Doppel '+z+': drin oder daneben?');return true}}
+  if((m=t.match(/triple (\d+)/))){const z=+m[1];if(z>=1&&z<=20){dartIn(b,'T',z);return true}}
+  if((m=t.match(/single (\d+)/))){const z=+m[1];if((z>=1&&z<=20)||z===25){dartIn(b,'S',z);return true}}
+  if(has(/^(daneben|außen|vorbei|null|0|kein treffer)$/)&&(b.typ==='check'?true:x01Mode(b)==='dart')){dartIn(b,'M',0);return true}
+  if(b.typ!=='x01')return false;
+  // Score / Rest
+  const n=num();if(n==null)return false;
+  if(has(/\brest\b/)){x01Enter(b,'rest',n);return true}
+  if(has(/\b(geworfen|gemacht|gescort|score|punkte)\b/)){x01Enter(b,'score',n);return true}
+  const r=legRest(lastLeg(b));
+  if(n>180||BAD.has(n)){if(n<r){x01Enter(b,'rest',n);return true}return nack('Unmöglicher Wert: '+n+'.'),true}
+  if(n>r){x01Enter(b,'score',n);return true}
+  const sOK=!(n>180||BAD.has(n))&&r-n!==1&&r-n>=0,rOK=n<r&&!(r-n>180||BAD.has(r-n));
+  if(sOK&&!rOK){x01Enter(b,'score',n);return true}
+  if(rOK&&!sOK){x01Enter(b,'rest',n);return true}
+  V.ask={type:'num',n,t:Date.now()};nack(n+': geworfen oder Rest?');return true}
+function dartIn(b,f,z,ex){if(b.typ==='x01')x01Dart(b,f,z,ex);else if(b.typ==='check'){ui.chkMode='dart';chkDart(b,f,z,ex)}}
+
+/* ===== Autodarts ===== */
+const AD={on:false,t:null,seen:0,status:'',err:'',buf:[]};
+function adBase(){return (set.adUrl||(location.port==='3181'?location.origin+'/ad':'http://127.0.0.1:3180')).replace(/\/$/,'')}
+function adParse(st){const th=Array.isArray(st&&st.throws)?st.throws:[];return th.map(t=>{const s=t.segment||{};
+  const num=s.number??t.segmentNumber,mul=s.multiplier??t.multiplier,name=s.name??t.segmentName,bed=s.bed??t.bed;
+  const c=t.coords||(t.coordsX!=null?{x:t.coordsX,y:t.coordsY}:null);return{num,mul,name,bed,x:c?c.x:null,y:c?c.y:null}})}
+function adDart(o){let f,z;
+  if(!o.mul||!o.num||/outside|miss/i.test(o.bed||'')){f='M';z=0}
+  else{z=(o.num===25||o.num===50)?25:o.num;f=o.mul===3?'T':o.mul===2?'D':'S';if(o.num===50){f='D'}}
+  return{f,z,ex:{src:'ad',x:o.x,y:o.y,feld:o.name||null}}}
+async function adPoll(){if(!AD.on)return;
+  try{const r=await fetch(adBase()+'/api/state',{cache:'no-store'});const st=await r.json();AD.err='';
+    const list=adParse(st);AD.status=st.status||st.state||'';
+    if(list.length<AD.seen)AD.seen=0;
+    for(let i=AD.seen;i<list.length;i++)adFeed(adDart(list[i]));
+    AD.seen=list.length;if(/takeout/i.test(AD.status))adTakeout();
+  }catch(e){AD.err='keine Verbindung'}
+  renderAd();AD.t=setTimeout(adPoll,400)}
+function adFeed(d){if(ui.view!=='e')return;const b=B();
+  if(b.typ==='x01'||b.typ==='check')dartIn(b,d.f,d.z,d.ex);
+  else if(b.typ==='bob'||b.typ==='tech'){AD.buf.push(d);if(AD.buf.length===3)adTakeout()}}
+function adTakeout(){if(!AD.buf.length||ui.view!=='e')return;const b=B(),buf=AD.buf;AD.buf=[];
+  if(b.typ==='bob'){const i=b.data.h.length,z=i<20?i+1:25;const hits=buf.filter(d=>d.f==='D'&&d.z===z).length;bobHit(b,hits,buf.map(d=>Object.assign({f:d.f,z:d.z},d.ex)))}
+  if(b.typ==='tech')techAuf(b,buf.map(d=>Object.assign({f:d.f,z:d.z,v:dv(d.f,d.z)},d.ex)))}
+function adToggle(){AD.on=!AD.on;clearTimeout(AD.t);AD.seen=0;AD.buf=[];if(AD.on){AD.first=true;fetch(adBase()+'/api/state',{cache:'no-store'}).then(r=>r.json()).then(st=>{AD.seen=adParse(st).length;adPoll()}).catch(()=>{AD.err='keine Verbindung';adPoll()})}renderAd();render()}
+function renderAd(){const el=document.getElementById('adBtn');if(!el)return;el.hidden=ui.view!=='e';el.textContent='Autodarts '+(AD.on?(AD.err?'✗':'●'):'aus');el.className=AD.on?(AD.err?'ad bad':'ad on'):'ad';el.title=AD.on?(AD.err||AD.status||'verbunden'):'nicht verbunden'}
+
+/* ===== Render ===== */
 function render(){
-  document.getElementById('homeBtn').hidden=ui.view==='start';
+  document.getElementById('homeBtn').hidden=ui.view==='start';renderMic();renderAd();
   if(ui.view==='start'||!cur||!store[cur]){ui.view='start';return renderStart()}
   renderEinheit()}
+function chk(id,on,t){return `<label class="sw"><input type="checkbox" id="${id}" ${on?'checked':''}> ${t}</label>`}
 function renderStart(){
   const d=today(),ph=phaseFor(d);
   const list=Object.values(store).filter(e=>!e.geloescht).sort((a,b)=>b.start-a.start);
@@ -347,24 +557,39 @@ function renderStart(){
   <div><label>Phase</label><div id="fp" style="padding:10px 0;font-weight:600">${esc(ph.name)}</div></div></div>
   <p class="mute" id="fb" style="margin:8px 0 0"></p>
   <button class="go" data-a="new">Einheit starten</button></section>
-  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<button data-a="open" data-v="${esc(e.id)}"><span><b>Einheit ${esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc(VAR[e.variante]||'')}${e.ende?'':' · offen'}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)} Blöcke</small></button>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
+  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<button data-a="open" data-v="${esc(e.id)}"><span><b>Einheit ${esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc(VAR[e.variante]||'')}${e.ende?'':' · offen'}${e.test?' · Test':''}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)} Blöcke</small></button>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
   <section class="card"><h2>Daten austauschen</h2>
   <p class="mute" style="margin:0">${ART?'Datei aus der Handy-App hier importieren. Danach liegen die Einheiten im Projekt beim Koordinator.':'Nach dem Training alle Einheiten als Datei exportieren und in der Claude-Version importieren. So bekommt der Koordinator die Daten.'}</p>
   ${!ART&&chg?`<p class="msg">${chg} ${chg===1?'Einheit':'Einheiten'} seit dem letzten Export geändert.</p>`:''}
   <div class="bar"><button class="pri" data-a="xfile">Alle exportieren</button><button data-a="imp">Importieren</button></div></section>
-  <section class="card"><h2>Einstellungen</h2><label for="fda">Dart-für-Dart-Eingabe im 501 automatisch ab Rest</label>
-  <select id="fda">${[170,100,60,40].map(v=>`<option ${set.dartAb==v?'selected':''} value="${v}">≤ ${v}</option>`).join('')}</select>
-  <p class="mute">Darunter fragt die App jeden Dart einzeln ab, damit jeder Doppelversuch erfasst wird. Umschalten geht in jeder Aufnahme.</p></section>`;
+  <section class="card"><h2>Einstellungen</h2>
+  <label for="fda">Im 501 automatisch auf Dart für Dart wechseln ab Rest</label>
+  <select id="fda">${[0,170,100,60,40].map(v=>`<option ${set.dartAb==v?'selected':''} value="${v}">${v?'≤ '+v:'nie (Score ist Standard)'}</option>`).join('')}</select>
+  <p class="mute">Im Finish-Bereich fragt die App nach einer Score-Eingabe kurz nach den Darts aufs Doppel. Beim Checkout: mit welchem Dart, auf welches Doppel.</p>
+  <h3>Sprache</h3>
+  ${voiceSupport()?'':`<p class="mute">In diesem Browser gibt es keine Spracheingabe. ${ART?'In der eigenständigen Handy-App (Chrome oder Safari) funktioniert sie.':'Chrome (Android) oder Safari (iPhone, Siri an) verwenden.'}</p>`}
+  ${chk('fw',set.wake,'Aktivierungswort verwenden')}
+  <label for="fww" style="margin-top:8px">Aktivierungswort</label><input id="fww" value="${esc(set.wakeWord)}">
+  <p class="mute" style="margin-top:8px">Quittung</p>
+  ${chk('fqs',set.qSpeak,'laut sagen (z. B. „notiert, Rest 320“)')}${chk('fqb',set.qBeep,'Ton')}${chk('fqa',set.qShow,'groß anzeigen')}
+  <h3>Autodarts</h3>
+  <label for="fad">Adresse des Board-Managers</label><input id="fad" placeholder="${esc(adBase())}" value="${esc(set.adUrl)}">
+  <p class="mute">Leer lassen für ${esc(adBase())}. Verbinden im Training über die Taste „Autodarts“ oben. Siehe Anleitung zur Brücke auf dem PC.</p>
+  <button data-a="sprachhilfe" class="small">Sprechformen anzeigen</button></section>`;
   const upd=()=>{const v=document.getElementById('fd').value||d,p=phaseFor(v),va=document.getElementById('fv').value;
     document.getElementById('fp').textContent=p.name;document.getElementById('fb').textContent='Blöcke: '+plan(va,p.n).map(s=>bt(mkBlock(s))).join(' → ')};
   document.getElementById('fd').onchange=upd;document.getElementById('fv').onchange=upd;
-  document.getElementById('fda').onchange=ev=>{set.dartAb=+ev.target.value;try{localStorage.setItem(LSS,JSON.stringify(set))}catch(e){}};
+  const bind=(id,k,f)=>document.getElementById(id).onchange=ev=>{set[k]=f(ev.target);saveSet()};
+  bind('fda','dartAb',t=>+t.value);bind('fw','wake',t=>t.checked);bind('fww','wakeWord',t=>t.value.trim()||'Zähler');
+  bind('fqs','qSpeak',t=>t.checked);bind('fqb','qBeep',t=>t.checked);bind('fqa','qShow',t=>t.checked);bind('fad','adUrl',t=>t.value.trim());
   upd()}
 function renderEinheit(){
   const e=E(),b=B();
   document.getElementById('ttl').textContent='Einheit '+e.nr;
   let h=`<div class="card" style="padding:10px 12px"><div class="bhead"><span class="mute">${esc(wday(e.datum))} ${esc(fmtD(e.datum))} · Phase ${esc(e.phase)}</span><span class="timer" data-since="${e.start}" data-until="${e.ende||''}"></span></div>
-  <nav class="chips" aria-label="Blöcke">${e.bloecke.map((x,i)=>`<button data-a="blk" data-v="${i}" class="${i===ui.blk?'on':''} ${x.ende?'done':''}">${esc(bt(x))}</button>`).join('')}<button data-a="addsheet">+ Block</button></nav></div>`;
+  <nav class="chips" aria-label="Blöcke">${e.bloecke.map((x,i)=>`<button data-a="blk" data-v="${i}" class="${i===ui.blk?'on':''} ${x.ende?'done':''}">${esc(bt(x))}</button>`).join('')}<button data-a="addsheet">+ Block</button></nav>
+  ${V.on?`<p class="mute" id="heard" style="margin:2px 0 0">${V.heard?'Gehört: „'+esc(V.heard)+'“':(set.wake?'Hört zu. Beginnen mit „'+esc(set.wakeWord)+'“.':'Hört zu.')}</p>`:''}</div>`;
+  if(ui.warn)h+=`<p class="warn">${esc(ui.warn)}</p>`;
   h+=`<section class="card"><div class="bhead"><h2>${esc(bt(b))}</h2><span class="timer" data-since="${b.start||''}" data-until="${b.ende||''}"></span></div>`;
   h+={auf:pAuf,check:pCheck,tech:pTech,x01:pX01,bob:pBob}[b.typ](b);
   h+=`<p class="msg ${ui.info?'info':''}" role="status">${esc(ui.msg)}</p>
@@ -374,7 +599,6 @@ function renderEinheit(){
   <label for="np" style="margin-top:10px">Plan, Wünsche, Material, Termine</label><textarea id="np">${esc(e.plan)}</textarea></section>
   <div class="bar"><button data-a="exp" data-v="${esc(e.id)}">Protokoll als Text</button><button class="pri" data-a="end">${e.ende?'Einheit beendet':'Einheit beenden'}</button></div>`;
   const ae=document.activeElement,keep=ae&&(ae.id==='ne'||ae.id==='np')?ae.id:null;
-  if(keep&&document.getElementById(keep)){/* Notizfeld fokussiert: nur Block neu zeichnen */}
   app.innerHTML=h;
   if(keep){const t=document.getElementById(keep);t.focus();t.setSelectionRange(t.value.length,t.value.length)}
   let nt=null;
@@ -382,127 +606,80 @@ function renderEinheit(){
   tick()}
 
 function pAuf(b){return `<p class="mute">Häkchen setzen, was gemacht wurde.</p>`+AUF.map((t,i)=>`<button class="tick ${b.data.ok.includes(i)?'on':''}" data-a="auf" data-v="${i}">${b.data.ok.includes(i)?'✓':'○'} ${esc(t)}</button>`).join('')}
-
-function dartPad(z0,extra){
+function dartPad(){
   return `<div class="mul">${['S','D','T'].map(m=>`<button data-a="mul" data-v="${m}" class="${ui.mul===m?'on':''}">${{S:'Single',D:'Doppel',T:'Triple'}[m]}</button>`).join('')}</div>
-  <div class="nums">${Array.from({length:20},(_,i)=>`<button data-a="dz" data-v="${i+1}">${i+1}</button>`).join('')}<button data-a="dz" data-v="25" style="grid-column:span 2">Bull ${ui.mul==='D'?'50':'25'}</button><button data-a="dz" data-v="0" style="grid-column:span 3">0 · außen / daneben</button></div>`+(extra||'')}
+  <div class="nums">${Array.from({length:20},(_,i)=>`<button data-a="dz" data-v="${i+1}">${i+1}</button>`).join('')}<button data-a="dz" data-v="25" style="grid-column:span 2">Bull ${ui.mul==='D'?'50':'25'}</button><button data-a="dz" data-v="0" style="grid-column:span 3">0 · außen / daneben</button></div>`}
 function hitRow(r0){const z=ziel(r0);if(!z)return'';const n=z==='Bull'?25:+z.slice(1);
   return `<div class="hit"><button class="y" data-a="dq" data-v="D:${n}">${z} drin</button><button data-a="dq" data-v="S:${n}">${n===25?'25':'S'+n}</button><button data-a="dq" data-v="M:0">0</button></div><p class="mute" style="margin:4px 0">Ziel ${z}: drin, Single oder außen. Alles andere unten.</p>`}
 function slots(of){return `<div class="slots">${[0,1,2].map(i=>{const d=of[i];return d?`<div class="${d.ziel?(d.drin?'y':'n'):'f'}">${esc(dl(d))}</div>`:'<div></div>'}).join('')}</div>`}
-
+function pFrage(b){const {f,l,a}=fq(b),prev=f.i?l.a[f.i-1].rest:501,tmp=a.dqTmp||[];
+  if(f.co){const md=minDarts(prev),hs=[...new Set([ziel(prev),...STD.map(z=>'D'+z),'Bull'].filter(Boolean))];
+    const all=[...Array.from({length:20},(_,i)=>'D'+(i+1)),'Bull'];const show=ui.dqMore?all:[...new Set([...hs,...(ui.coDbl?[ui.coDbl]:[])])];
+    return `<div class="frage"><b>Gecheckt ${prev}! Mit welchem Dart?</b>
+    <div class="chk">${[1,2,3].map(k=>`<button data-a="codart" data-v="${k}" class="${ui.coDart===k?'sel':''}" ${k<md?'disabled':''}>Dart ${k}</button>`).join('')}</div>
+    <p class="mute" style="margin:10px 0 0">Auf welches Doppel?</p>
+    <div class="dbl">${show.map(z=>`<button data-a="codbl" data-v="${z}" class="${ui.coDbl===z?'on':''}">${z}</button>`).join('')}<button data-a="dqmore">${ui.dqMore?'weniger':'andere …'}</button></div>
+    <p class="mute" style="margin:10px 0 0">Verfehlte Doppel-Darts davor (nur falls welche)${tmp.length?': '+esc(tmp.map(q=>q.ziel+' ✗').join(', ')):''}</p>
+    <div class="dbl">${[...new Set([ziel(prev),...STD.map(z=>'D'+z)].filter(Boolean))].map(z=>`<button data-a="dqadd" data-v="${z}">${z} ✗</button>`).join('')}</div>
+    <div class="hit" style="grid-template-columns:1fr"><button class="y" data-a="codone" ${ui.coDart&&ui.coDbl?'':'disabled'}>Fertig${ui.coDart&&ui.coDbl?': '+ui.coDbl+' mit Dart '+ui.coDart:''}</button></div></div>`}
+  const sug=[...new Set([ziel(prev),ziel(a.rest),...STD.map(z=>'D'+z)].filter(Boolean))];
+  return `<div class="frage"><b>Darts aufs Doppel in dieser Aufnahme?</b><p class="mute" style="margin:2px 0 8px">Rest vorher ${prev}, nachher ${a.rest}. Jeden verfehlten Doppel-Dart antippen, dann „Fertig“.</p>
+  <div class="slots">${[0,1,2].map(i=>tmp[i]?`<div class="n">${esc(tmp[i].ziel)} ✗</div>`:'<div></div>').join('')}</div>
+  <div class="dbl">${sug.map(z=>`<button data-a="dqadd" data-v="${z}">${z} ✗</button>`).join('')}<button data-a="dqmore">${ui.dqMore?'weniger':'andere …'}</button></div>
+  ${ui.dqMore?`<div class="dbl">${[...Array.from({length:20},(_,i)=>'D'+(i+1)),'Bull'].filter(z=>!sug.includes(z)).map(z=>`<button data-a="dqadd" data-v="${z}">${z}</button>`).join('')}</div>`:''}
+  <div class="hit" style="grid-template-columns:1fr 1fr"><button data-a="dqnone">Keiner</button><button class="y" data-a="dqdone" ${tmp.length?'':'disabled'}>Fertig (${tmp.length})</button></div></div>`}
 function pX01(b){
   const l=lastLeg(b),r=legRest(l),of=b.data.offen||[],r0=r-of.reduce((s,d)=>s+d.v,0),mode=x01Mode(b);
   const done=b.data.legs.filter(x=>x.a.length),st=done.map(legStats),D=st.reduce((s,x)=>s+x.darts,0),P=st.reduce((s,x)=>s+x.pts,0),ls=legStats(l);
-  let h=`<div class="board"><div class="lbl">Leg ${b.data.legs.length} · Aufnahme ${l.a.length+1}${of.length?' · Dart '+(of.length+1):''}</div><div class="big num">${r0}</div>
-  <div class="side">Leg: ${ls.darts} Darts · Ø ${de(ls.avg)}<br>Gesamt: ${D} Darts · Ø ${D?de(P/D*3):'–'}</div></div>
-  <div class="tabs">${['score','rest','dart'].map(m=>`<button data-a="mode" data-v="${m}" class="${mode===m?'on':''}" ${of.length&&m!=='dart'?'disabled':''}>${{score:'Score',rest:'Rest',dart:'Dart für Dart'}[m]}</button>`).join('')}</div>`;
-  if(mode==='dart')h+=slots(of)+hitRow(r0)+dartPad()+`<div class="bar"><button data-a="bust" style="background:var(--red);color:#fff">Überworfen</button></div>`;
-  else h+=`<div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):`<span class="mute" style="font-size:22px">${mode==='rest'?'neuer Rest':'geworfen'}</span>`}</div>
-  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="k" data-v="${n}">${n}</button>`).join('')}<button class="k" data-a="kb">⌫</button><button class="k" data-a="k" data-v="0">0</button><button class="k ok" data-a="kok">OK</button></div>
+  let h=`<div class="board"><div class="lbl">Leg ${b.data.legs.length} · Aufnahme ${l.a.length+1}${of.length?' · Dart '+(of.length+1):''}${AD.on?' · Autodarts':''}</div><div class="big num">${r0}</div>
+  <div class="side">Leg: ${ls.darts} Darts · Ø ${de(ls.avg)}<br>Gesamt: ${D} Darts · Ø ${D?de(P/D*3):'–'}</div></div>`;
+  if(frageOffen(b))return h+pFrage(b)+legList(b);
+  h+=`<div class="tabs">${['score','dart'].map(m=>`<button data-a="mode" data-v="${m}" class="${mode===m?'on':''}" ${(of.length||AD.on)&&m!=='dart'?'disabled':''}>${{score:'Score',dart:'Dart für Dart'}[m]}</button>`).join('')}</div>`;
+  if(mode==='dart')h+=slots(of)+hitRow(r0)+dartPad()+`<div class="bar"><button data-a="bust" class="redb">Überworfen</button></div>`;
+  else h+=`<div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):`<span class="mute" style="font-size:22px">Zahl, dann OK (geworfen) oder Rest</span>`}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="k" data-v="${n}">${n}</button>`).join('')}</div>
+  <div class="pad pad4"><button class="k" data-a="kb">⌫</button><button class="k" data-a="k" data-v="0">0</button><button class="k rst" data-a="krest">Rest</button><button class="k ok" data-a="kok">OK</button></div>
   ${mode==='score'?`<div class="quick">${[26,41,45,60,81,85,100,140].map(q=>`<button data-a="q" data-v="${q}">${q}</button>`).join('')}</div>`:''}
-  <div class="bar"><button data-a="bust" style="background:var(--red);color:#fff">Überworfen</button></div>`;
-  h+=`<h3>Legs</h3>`;
-  h+=b.data.legs.map((x,i)=>{if(!x.a.length)return'';const s=legStats(x);
-    return `<div style="margin-top:8px"><b>Leg ${i+1}</b> <span class="mute">· ${s.darts} Darts · Ø ${de(s.avg)}${s.att.length?' · Doppel '+s.att.filter(d=>d.drin).length+'/'+s.att.length:''}${s.after!=null?' · nach 1. verpasstem Std-Doppel '+s.after:''}${s.fertig?' · ✓':''}</span>
-    <div class="visits">${x.a.map(a=>`<span class="${a.bust?'b':''}">${a.d?esc(a.d.map(dl).join(' ')):a.s}${a.bust?' ✗':' → '+a.rest}</span>`).join('')}</div></div>`}).reverse().join('');
-  return h}
-
+  <div class="bar"><button data-a="bust" class="redb">Überworfen</button></div>`;
+  return h+legList(b)}
+function legList(b){return `<h3>Legs</h3>`+b.data.legs.map((x,i)=>{if(!x.a.length)return'';const s=legStats(x);
+    return `<div style="margin-top:8px"><b>Leg ${i+1}</b> <span class="mute">· ${s.darts} Darts · Ø ${de(s.avg)}${s.unvoll?' · Doppel unvollständig':s.att.length?' · Doppel '+s.att.filter(d=>d.drin).length+'/'+s.att.length:''}${!s.unvoll&&s.after!=null?' · nach 1. verpasstem Std-Doppel '+s.after:''}${s.fertig?' · ✓':''}</span>
+    <div class="visits">${x.a.map(a=>`<span class="${a.bust?'b':''}">${a.d?esc(a.d.map(dl).join(' ')):a.s}${a.dq&&a.dq.length?' ('+esc(a.dq.map(q=>q.ziel).join(' '))+' ✗)':''}${a.bust?' ✗':' → '+a.rest}</span>`).join('')}</div></div>`}).reverse().join('')}
 function pCheck(b){
   const {i,r}=chkCur(b),R=b.data.reste,g=R.filter(x=>x.gecheckt).length,n=b.cfg.anzahl||10,of=b.data.offen||[];
-  const r0=r-of.reduce((s,d)=>s+d.v,0);
-  const dd=ui.chkDbl||chkDblDefault(r);
+  const r0=r-of.reduce((s,d)=>s+d.v,0),dd=ui.chkDbl||chkDblDefault(r),mode=AD.on?'dart':ui.chkMode;
   let h=`<div class="board"><div class="lbl">Rest ${Math.min(i+1,99)} von ${n} · gecheckt ${g}/${R.length}</div><div class="big num">${of.length?r0:r}</div><div class="side">Weg im Plan<br><b>${esc(WEG[r]||'–')}</b></div></div>
   <div class="dbl" aria-label="Rest wählen">${CL.map(x=>`<button data-a="chkrest" data-v="${x}" class="${x===r?'on':''}" ${of.length?'disabled':''}>${x}</button>`).join('')}</div>
-  <div class="tabs"><button data-a="chkmode" data-v="schnell" class="${ui.chkMode==='schnell'?'on':''}" ${of.length?'disabled':''}>Nur Ergebnis</button><button data-a="chkmode" data-v="dart" class="${ui.chkMode==='dart'?'on':''}">Dart für Dart</button></div>`;
-  if(ui.chkMode==='schnell'){
+  <div class="tabs"><button data-a="chkmode" data-v="schnell" class="${mode==='schnell'?'on':''}" ${of.length||AD.on?'disabled':''}>Nur Ergebnis</button><button data-a="chkmode" data-v="dart" class="${mode==='dart'?'on':''}">Dart für Dart</button></div>`;
+  if(mode==='schnell'){
     h+=`<p class="mute" style="margin:0">Gecheckt auf</p><div class="dbl">${[...STD.map(z=>'D'+z),'Bull','anderes'].map(x=>`<button data-a="chkdbl" data-v="${x}" class="${dd===x?'on':''}">${x}</button>`).join('')}</div>
     <div class="chk">${[1,2,3].map(k=>`<button data-a="chk" data-v="${k}" ${k===1&&r>50?'disabled':''}>Dart ${k}</button>`).join('')}<button class="no" data-a="chk" data-v="0">Nicht gecheckt</button></div>`}
   else h+=slots(of)+hitRow(r0)+dartPad();
   if(R.length>=n)h+=`<p class="msg info">Block geschafft: ${g}/${R.length} gecheckt. Weitere Reste sind möglich.</p>`;
-  h+=`<div class="checks">${R.map(x=>`<span class="${x.gecheckt?'y':''}">${x.rest}${x.gecheckt?' ✓ '+esc(x.doppel||'')+' D'+x.mitDart:' ✗'}</span>`).join('')}</div>`;
+  h+=`<div class="checks">${R.map(x=>`<span class="${x.gecheckt?'y':''}">${x.rest}${x.gecheckt?' ✓ '+esc(x.doppel||'')+' D'+x.mitDart:' ✗'}${x.fast?' ⚠':''}</span>`).join('')}</div>`;
   return h}
-
 function pBob(b){
-  const H=b.data.h,i=H.length,s=bobStats(b);
-  const tl=i<20?'D'+(i+1):i===20?'Bull':'fertig';
+  const H=b.data.h,i=H.length,s=bobStats(b);const tl=i<20?'D'+(i+1):i===20?'Bull':'fertig';
   let h=`<div class="board"><div class="lbl">Runde ${Math.min(i+1,21)} von 21 · ${s.hits} Treffer</div><div class="big num">${s.s}</div><div class="side">Ziel<br><b style="font-size:28px">${tl}</b></div></div>`;
   h+=i<21?`<div class="bob">${[0,1,2,3].map(n=>`<button data-a="bob" data-v="${n}" style="${n?'background:var(--grn);color:#fff':''}">${n}</button>`).join('')}</div>`:`<p class="msg info">Fertig: Endstand ${s.s}, Höchststand ${s.hi}.</p>`;
   let st=27;
   h+=`<div class="grid21">${Array.from({length:21},(_,k)=>{const v=k<20?2*(k+1):50;let t='';if(k<i){st+=H[k]?H[k]*v:-v;t=H[k]+'<b>'+st+'</b>'}return `<div class="${k===i?'cur':''}">${k<20?'D'+(k+1):'Bull'}<br>${t||'&nbsp;'}</div>`}).join('')}</div>`;
   return h}
-
 function pTech(b){
-  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,c={};a.forEach(x=>c[x.w]=(c[x.w]||0)+1);
-  const last=a[n-1];
-  let h=`<div class="board"><div class="lbl">Serie ${sn} von ${ser} · 5 × 3 Darts</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>${WORDS.map(w=>w+' '+(c[w]||0)).join(' · ')}</div></div>`;
+  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,last=a[n-1];
+  let h=`<div class="board"><div class="lbl">${n>=ser*5?'Alle '+ser+' Serien geschafft':'Serie '+sn+' von '+ser}</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>5 × 3 Darts je Serie</div></div>`;
   if(n&&inS===0)h+=`<p class="msg info">Serie ${sn-1} fertig. Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>`;
-  h+=`<p class="mute" style="margin:8px 0">${b.cfg.art==='Stand'?'Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn der Stand eingenommen ist.':b.cfg.art==='Blick'?'Klebepunkt oder Loch im Ziel. Blick bleibt vom ersten bis zum dritten Dart darauf, auch beim Nachladen.':'Ein Wort pro Aufnahme.'}</p>`;
-  h+=`<div class="words">${WORDS.map(w=>`<button class="${w==='passt'?'pa':''}" data-a="tw" data-v="${w}">${w}</button>`).join('')}</div>`;
-  h+=`<div class="checks">${a.map((x,k)=>`<span class="${x.w==='passt'?'y':''}">${k%5===0?'S'+(k/5+1)+' ':''}${esc(x.w)}</span>`).join('')}</div>`;
+  h+=`<p class="mute" style="margin:8px 0">${b.cfg.art==='Stand'?'Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn der Stand eingenommen ist.':b.cfg.art==='Blick'?'Klebepunkt oder Loch im Ziel. Blick bleibt vom ersten bis zum dritten Dart darauf, auch beim Nachladen.':'Serien à 5 Aufnahmen.'} Das Trefferbild zählt hier nicht.</p>`;
+  h+=`<button class="auf" data-a="tw">Aufnahme ✓</button>`;
+  h+=`<div class="checks">${Array.from({length:Math.ceil(n/5)},(_,k)=>`<span class="y">Serie ${k+1}: ${Math.min(5,n-k*5)}/5</span>`).join('')}</div>`;
   return h}
 
 function tick(){const n=Date.now();document.querySelectorAll('[data-since]').forEach(el=>{const s=+el.dataset.since;if(!s){el.textContent='';return}const u=+el.dataset.until||n;el.textContent='⏱ '+clock(u-s)})}
 setInterval(tick,1000);
-
 function openSheet(h){sheet.innerHTML=`<div class="sheet" data-a="close"><div role="dialog" aria-modal="true">${h}</div></div>`}
 function closeSheet(){sheet.innerHTML=''}
 
-/* ---------- Aktionen ---------- */
-document.addEventListener('click',ev=>{
-  const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;
-  const a=el.dataset.a,v=el.dataset.v;
-  if(a==='close'&&ev.target!==el)return;
-  const e=cur&&store[cur],b=e&&e.bloecke[ui.blk];
-  switch(a){
-  case'home':ui.view='start';cur=null;ui.msg='';render();break;
-  case'new':{const d=document.getElementById('fd').value||today(),va=document.getElementById('fv').value,nr=+document.getElementById('fn').value||nextNr(),ph=phaseFor(d),t=new Date();
-    const id='e'+d.replace(/-/g,'')+'-'+rid();
-    store[id]={id,schema:'trainings-zaehler/1',nr,datum:d,uhrzeit:pad(t.getHours())+':'+pad(t.getMinutes()),start:Date.now(),ende:null,phase:ph.name,phaseNr:ph.n,variante:va,einordnung:'',plan:'',bloecke:plan(va,ph.n).map(mkBlock)};
-    store[id].bloecke[0].start=Date.now();
-    cur=id;ui.view='e';ui.blk=0;ui.msg='';undo=[];touch(store[id]);render();break}
-  case'open':cur=v;ui.view='e';ui.blk=Math.max(0,store[v].bloecke.findIndex(x=>!x.ende));ui.msg='';undo=[];render();break;
-  case'blk':ui.blk=+v;ui.msg='';ui.inp='';ui.manual=null;ui.chkRest=null;ui.chkDbl=null;{const x=B();if(!x.start){x.start=Date.now();touch(e)}}render();break;
-  case'bdone':if(b.ende){b.ende=null}else{if(!b.start)b.start=Date.now();b.ende=Date.now();const nx=e.bloecke.findIndex((x,i)=>i>ui.blk&&!x.ende);if(nx>=0){ui.blk=nx;const x=B();if(!x.start)x.start=Date.now()}}
-    ui.msg='';ui.inp='';touch(e);render();break;
-  case'bmove':{const j=ui.blk+ +v;const L=e.bloecke;[L[ui.blk],L[j]]=[L[j],L[ui.blk]];ui.blk=j;touch(e);render();break}
-  case'bdel':if(ui.delAsk!==b.id){ui.delAsk=b.id;say('Nochmal tippen, um „'+bt(b)+'“ mit allen Daten zu entfernen.');break}
-    e.bloecke.splice(ui.blk,1);if(!e.bloecke.length)e.bloecke.push(mkBlock({typ:'x01',cfg:{bestOf:5}}));ui.blk=Math.min(ui.blk,e.bloecke.length-1);ui.delAsk=null;ui.msg='';touch(e);render();break;
-  case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
-  case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
-    const nb=mkBlock(s);nb.start=Date.now();e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';closeSheet();touch(e);render();break}
-  case'close':closeSheet();break;
-  case'undo':doUndo();break;
-  case'k':if(ui.inp.length<3)ui.inp=(ui.inp+v).replace(/^0+(?=\d)/,'');ui.msg='';render();break;
-  case'kb':ui.inp=ui.inp.slice(0,-1);render();break;
-  case'kok':if(ui.inp===''){say('Erst eine Zahl tippen.');break}{const val=+ui.inp;ui.inp='';x01Enter(b,x01Mode(b),val)}break;
-  case'q':ui.inp='';x01Enter(b,'score',+v);break;
-  case'mode':{ui.manual={key:b.data.legs.length+'-'+lastLeg(b).a.length,mode:v};if(v!=='dart')ui.pref=v;ui.inp='';ui.msg='';render();break}
-  case'bust':ui.inp='';x01Bust(b);break;
-  case'mul':ui.mul=v;render();break;
-  case'dz':{const z=+v,f=z===0?'M':ui.mul;if(b.typ==='x01')x01Dart(b,f,z);else chkDart(b,f,z);break}
-  case'dq':{const [f,z]=v.split(':');if(b.typ==='x01')x01Dart(b,f,+z);else chkDart(b,f,+z);break}
-  case'chkrest':ui.chkRest=+v;ui.chkDbl=null;render();break;
-  case'chkmode':ui.chkMode=v;render();break;
-  case'chkdbl':ui.chkDbl=v;render();break;
-  case'chk':{const {r}=chkCur(b),k=+v,dd=ui.chkDbl||chkDblDefault(r);chkDone(b,{rest:r,modus:'schnell',gecheckt:k>0,mitDart:k||null,doppel:k?dd:null});ui.msg='';render();break}
-  case'bob':if(b.data.h.length<21){snap();b.data.h.push(+v);ui.msg='notiert';ui.info=true;commit()}break;
-  case'tw':snap();b.data.a.push({w:v,t:Date.now()});ui.msg='notiert: '+v;ui.info=true;commit();break;
-  case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
-  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}render();showExport(e);break;
-  case'exp':showExport(store[v]);break;
-  case'xfile':exportFile();break;
-  case'imp':openSheet(`<h2>Importieren</h2><p class="mute">Exportdatei des Trainings-Zählers wählen oder ihren Inhalt einfügen. Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.</p>
-    <label for="if">Datei</label><input id="if" type="file" accept=".json,application/json,text/plain">
-    <label for="ij" style="margin-top:10px">oder Inhalt einfügen</label><textarea id="ij" style="min-height:120px"></textarea>
-    <p class="msg" id="im"></p><div class="bar"><button class="pri" data-a="impgo">Übernehmen</button><button data-a="close">Schließen</button></div>`);break;
-  case'impgo':{const f=document.getElementById('if').files[0],t=document.getElementById('ij').value,out=document.getElementById('im');
-    const run=txt=>{try{const r=importData(txt);out.className='msg info';out.textContent=`${r.n} neu, ${r.u} aktualisiert, ${r.s} unverändert.`+(ART&&db?' Wird ins Projekt gespeichert.':'');if(ui.view==='start')renderStart()}catch(err){out.className='msg';out.textContent='Datei nicht lesbar: kein Export des Trainings-Zählers.'}};
-    if(f)f.text().then(run);else if(t.trim())run(t);else{out.textContent='Erst eine Datei wählen oder Inhalt einfügen.'}break}
-  case'copy':{const t=document.getElementById('xt');const done=()=>{el.textContent='Kopiert ✓'};
-    try{navigator.clipboard.writeText(t.value).then(done,()=>{t.select();el.textContent='Markiert – jetzt kopieren'})}catch(err){t.select();el.textContent='Markiert – jetzt kopieren'}break}
-  }
-});
-const TYPES=['auf','check','tech','x01','bob'];
+/* ===== Import / Export ===== */
 function importData(txt){const o=JSON.parse(txt);const L=Array.isArray(o)?o:o&&Array.isArray(o.einheiten)?o.einheiten:[o];let n=0,u=0,s=0,ok=0;
   for(const e of L){if(!e||typeof e!=='object'||!e.id||!Array.isArray(e.bloecke)||!e.datum)continue;ok++;
     e.id=String(e.id).replace(/[^A-Za-z0-9_.~:@+-]/g,'-').slice(0,100);
@@ -517,16 +694,92 @@ function importData(txt){const o=JSON.parse(txt);const L=Array.isArray(o)?o:o&&A
 function exportJson(){return JSON.stringify({format:'trainings-zaehler-export/1',exportiert:Date.now(),einheiten:Object.values(store).filter(e=>!e.geloescht)})}
 async function exportFile(){
   const txt=exportJson(),name='trainings-zaehler-'+today()+'.json';
-  const done=()=>{set.lastExp=Date.now();try{localStorage.setItem(LSS,JSON.stringify(set))}catch(e){}if(ui.view==='start')renderStart()};
+  const done=()=>{set.lastExp=Date.now();saveSet();if(ui.view==='start')renderStart()};
   if(ART){openSheet(`<h2>Export (JSON)</h2><p class="mute">Kopieren und in der Handy-App unter „Importieren“ einfügen.</p><textarea id="xt" readonly>${esc(txt)}</textarea><div class="bar"><button class="pri" data-a="copy">Kopieren</button><button data-a="close">Schließen</button></div>`);return}
   const file=new File([txt],name,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return}}catch(err){if(err&&err.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);done()}
 function showExport(e){openSheet(`<h2>Protokoll Einheit ${esc(e.nr)}</h2><p class="mute">Text im Protokollformat des Projekts. Kopieren und im Chat einfügen oder dem Koordinator geben.</p><textarea id="xt" readonly>${esc(exportText(e))}</textarea><div class="bar"><button class="pri" data-a="copy">Kopieren</button>${ART?'':'<button data-a="xfile">Datei exportieren</button>'}<button data-a="close">Schließen</button></div>`)}
-document.addEventListener('keydown',ev=>{if(ui.view!=='e'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const b=B();if(b.typ!=='x01'||x01Mode(b)==='dart')return;
-  if(/^\d$/.test(ev.key)){if(ui.inp.length<3)ui.inp+=ev.key;render()}else if(ev.key==='Backspace'){ui.inp=ui.inp.slice(0,-1);render()}else if(ev.key==='Enter'&&ui.inp){const val=+ui.inp;ui.inp='';x01Enter(b,x01Mode(b),val)}});
+const HILFE=`<h2>Sprechformen</h2><p class="mute">Mit Aktivierungswort davor, z. B. „Zähler, 140 geworfen“. Oder nur das Wort sagen, Piep abwarten, dann den Satz.</p>
+<table><tr><th>501</th><td>„140 geworfen“ · „Rest 32“ · „überworfen“ · Checkout: „gecheckt mit dem zweiten auf Doppel 16“<br>„Doppel 16 drin“ · „Doppel 16 daneben“ · „Single 16“ · „Triple 20“ · „Bull“ · „daneben“<br>Nach einer Score-Eingabe im Finish-Bereich: „keiner“ oder „Doppel 20, Doppel 10, fertig“</td></tr>
+<tr><th>Checken</th><td>„gecheckt mit dem zweiten“ · „gecheckt mit dem ersten auf Doppel 16“ · „nicht gecheckt“ · oder Darts einzeln</td></tr>
+<tr><th>Bob's 27</th><td>„null“ bis „drei“</td></tr><tr><th>Technik</th><td>„Aufnahme“ oder „weiter“</td></tr>
+<tr><th>Immer</th><td>„rückgängig“ · „nächster Block“</td></tr></table>
+<p class="mute">Nur eine Zahl („140“)? Die App prüft, ob nur Score oder nur Rest möglich ist. Sonst fragt sie „geworfen oder Rest?“.</p><div class="bar"><button data-a="close">Schließen</button></div>`;
+
+/* ===== Aktionen ===== */
+function act(a,v,el){
+  const e=cur&&store[cur],b=e&&e.bloecke[ui.blk];
+  switch(a){
+  case'home':ui.view='start';cur=null;ui.msg='';ui.warn='';if(V.on)voiceStop();render();break;
+  case'new':{const d=document.getElementById('fd').value||today(),va=document.getElementById('fv').value,nr=+document.getElementById('fn').value||nextNr(),ph=phaseFor(d),t=new Date();
+    const id='e'+d.replace(/-/g,'')+'-'+rid();
+    store[id]={id,schema:'trainings-zaehler/1',nr,datum:d,uhrzeit:pad(t.getHours())+':'+pad(t.getMinutes()),start:Date.now(),ende:null,phase:ph.name,phaseNr:ph.n,variante:va,einordnung:'',plan:'',bloecke:plan(va,ph.n).map(mkBlock)};
+    store[id].bloecke[0].start=Date.now();
+    cur=id;ui.view='e';ui.blk=0;ui.msg='';ui.warn='';undo=[];touch(store[id]);render();break}
+  case'open':cur=v;ui.view='e';ui.blk=Math.max(0,store[v].bloecke.findIndex(x=>!x.ende));ui.msg='';ui.warn='';undo=[];render();break;
+  case'blk':ui.blk=+v;ui.msg='';ui.warn='';ui.inp='';ui.manual=null;ui.chkRest=null;ui.chkDbl=null;AD.buf=[];{const x=B();if(!x.start){x.start=Date.now();touch(e)}}render();break;
+  case'bdone':if(b.ende){b.ende=null}else{if(!b.start)b.start=Date.now();b.ende=Date.now();const nx=e.bloecke.findIndex((x,i)=>i>ui.blk&&!x.ende);if(nx>=0){ui.blk=nx;const x=B();if(!x.start)x.start=Date.now()}}
+    ui.msg='';ui.warn='';ui.inp='';touch(e);render();if(V.on)speak('Nächster Block: '+bt(B()));break;
+  case'bmove':{const j=ui.blk+ +v;const L=e.bloecke;[L[ui.blk],L[j]]=[L[j],L[ui.blk]];ui.blk=j;touch(e);render();break}
+  case'bdel':if(ui.delAsk!==b.id){ui.delAsk=b.id;nack('Nochmal tippen, um „'+bt(b)+'“ mit allen Daten zu entfernen.');break}
+    e.bloecke.splice(ui.blk,1);if(!e.bloecke.length)e.bloecke.push(mkBlock({typ:'x01',cfg:{bestOf:5}}));ui.blk=Math.min(ui.blk,e.bloecke.length-1);ui.delAsk=null;ui.msg='';touch(e);render();break;
+  case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
+  case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
+    const nb=mkBlock(s);nb.start=Date.now();e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';ui.warn='';closeSheet();touch(e);render();break}
+  case'close':closeSheet();break;
+  case'undo':doUndo();break;
+  case'k':if(ui.inp.length<3)ui.inp=(ui.inp+v).replace(/^0+(?=\d)/,'');ui.msg='';render();break;
+  case'kb':ui.inp=ui.inp.slice(0,-1);render();break;
+  case'kok':case'krest':if(ui.inp===''){nack('Erst eine Zahl tippen.');break}{const val=+ui.inp;ui.inp='';x01Enter(b,a==='krest'?'rest':'score',val)}break;
+  case'codart':ui.coDart=+v;render();break;
+  case'codbl':ui.coDbl=v;ui.dqMore=false;render();break;
+  case'codone':coDone(b);break;
+  case'q':ui.inp='';x01Enter(b,'score',+v);break;
+  case'mode':ui.manual={key:b.data.legs.length+'-'+lastLeg(b).a.length,mode:v};if(v!=='dart')ui.pref=v;ui.inp='';ui.msg='';render();break;
+  case'bust':ui.inp='';x01Bust(b);break;
+  case'mul':ui.mul=v;render();break;
+  case'dz':{const z=+v,f=z===0?'M':ui.mul;dartIn(b,f,z);break}
+  case'dq':{const [f,z]=v.split(':');dartIn(b,f,+z);break}
+  case'dqadd':dqAdd(b,v);break;
+  case'dqmore':ui.dqMore=!ui.dqMore;render();break;
+  case'dqnone':dqDone(b,true);break;
+  case'dqdone':dqDone(b,false);break;
+  case'chkrest':ui.chkRest=+v;ui.chkDbl=null;render();break;
+  case'chkmode':ui.chkMode=v;render();break;
+  case'chkdbl':ui.chkDbl=v;render();break;
+  case'chk':chkResult(b,+v,ui.chkDbl);break;
+  case'bob':bobHit(b,+v);break;
+  case'tw':techAuf(b);break;
+  case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
+  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}if(V.on)voiceStop();render();showExport(e);break;
+  case'exp':showExport(store[v]);break;
+  case'xfile':exportFile();break;
+  case'mic':V.on?voiceStop():voiceStart();break;
+  case'ad':adToggle();break;
+  case'sprachhilfe':openSheet(HILFE);break;
+  case'imp':openSheet(`<h2>Importieren</h2><p class="mute">Exportdatei des Trainings-Zählers wählen oder ihren Inhalt einfügen. Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.</p>
+    <label for="if">Datei</label><input id="if" type="file" accept=".json,application/json,text/plain">
+    <label for="ij" style="margin-top:10px">oder Inhalt einfügen</label><textarea id="ij" style="min-height:120px"></textarea>
+    <p class="msg" id="im"></p><div class="bar"><button class="pri" data-a="impgo">Übernehmen</button><button data-a="close">Schließen</button></div>`);break;
+  case'impgo':{const f=document.getElementById('if').files[0],t=document.getElementById('ij').value,out=document.getElementById('im');
+    const run=txt=>{try{const r=importData(txt);out.className='msg info';out.textContent=`${r.n} neu, ${r.u} aktualisiert, ${r.s} unverändert.`+(ART&&db?' Wird ins Projekt gespeichert.':'');if(ui.view==='start')renderStart()}catch(err){out.className='msg';out.textContent='Datei nicht lesbar: kein Export des Trainings-Zählers.'}};
+    if(f)f.text().then(run);else if(t.trim())run(t);else{out.textContent='Erst eine Datei wählen oder Inhalt einfügen.'}break}
+  case'copy':{const t=document.getElementById('xt');
+    try{navigator.clipboard.writeText(t.value).then(()=>{el.textContent='Kopiert ✓'},()=>{t.select();el.textContent='Markiert – jetzt kopieren'})}catch(err){t.select();el.textContent='Markiert – jetzt kopieren'}break}
+  }}
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;
+  if(el.dataset.a==='close'&&ev.target!==el)return;
+  if(el.dataset.a!=='bdel')ui.delAsk=null;
+  act(el.dataset.a,el.dataset.v,el)});
+document.addEventListener('keydown',ev=>{if(ui.view!=='e'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const b=B();if(b.typ!=='x01'||x01Mode(b)==='dart'||frageOffen(b))return;
+  if(/^\d$/.test(ev.key)){if(ui.inp.length<3)ui.inp+=ev.key;render()}else if(ev.key==='Backspace'){ui.inp=ui.inp.slice(0,-1);render()}else if((ev.key==='Enter'||ev.key==='r'||ev.key==='R')&&ui.inp){const val=+ui.inp;ui.inp='';x01Enter(b,ev.key==='Enter'?'score':'rest',val)}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&V.on)keepAwake(true)});
+window.__tz={heard,command,norm,deNum,adParse,adDart,legStats,state:()=>({store,cur,ui})};
 render();
 }
+
 </script>
 </body>
 </html>

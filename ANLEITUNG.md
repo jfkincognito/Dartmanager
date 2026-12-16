@@ -1,0 +1,55 @@
+# Trainings-Zähler – eigenständige Handy-App
+
+Diese App läuft ohne Claude-Anmeldung und offline. Die Daten bleiben auf dem Handy, bis du sie exportierst.
+
+## Einmalig einrichten (GitHub Pages, kostenlos)
+
+1. Auf github.com ein Konto anlegen (falls noch keins da ist) und anmelden.
+2. Oben rechts „+“ → „New repository“. Name z. B. `trainings-zaehler`, Sichtbarkeit „Public“, „Create repository“.
+3. Auf der neuen Seite „uploading an existing file“ anklicken und alle Dateien aus diesem Paket hineinziehen:
+   `index.html`, `sw.js`, `manifest.webmanifest`, `icon-180.png`, `icon-192.png`, `icon-512.png`. Dann „Commit changes“.
+4. Im Repository „Settings“ → links „Pages“ → bei „Branch“ `main` und `/ (root)` wählen → „Save“.
+5. Nach ein bis zwei Minuten steht dort die Adresse, etwa `https://DEINNAME.github.io/trainings-zaehler/`.
+
+Hinweis: Bei „Public“ kann jeder mit der Adresse die leere App öffnen. Deine Trainingsdaten liegen aber nur auf deinem Handy, nicht bei GitHub.
+
+## Aufs Handy holen
+
+- iPhone: Adresse in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
+- Android: Adresse in Chrome öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- Danach immer über das Symbol starten. Die Daten im Symbol sind getrennt von denen im Browser.
+- Einmal mit Internet öffnen, danach startet die App auch offline.
+
+## Daten ins Projekt bringen
+
+1. In der Handy-App auf der Startseite „Alle exportieren“. Die Datei z. B. in „Dateien“ sichern oder dir selbst schicken.
+2. Die Claude-Version des Trainings-Zählers öffnen (angemeldet) → „Importieren“ → Datei wählen → „Übernehmen“.
+3. Oben rechts erscheint „im Projekt gespeichert“. Jetzt hat der Koordinator die Daten.
+
+Mehrfach importieren schadet nicht: Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.
+Exportiere regelmäßig, z. B. nach jeder Einheit. Die Datei ist auch deine Sicherung, falls das Handy die Daten verliert.
+
+## Sprache (Hände frei)
+
+- Im Training oben „Sprache aus“ antippen, dann steht dort „Sprache an“. Das Handy fragt einmal nach dem Mikrofon.
+- Jeden Satz mit dem Aktivierungswort beginnen: „Zähler, 140 geworfen“. Oder nur „Zähler“ sagen, Piep abwarten, dann den Satz.
+- Die Sprechformen stehen auf der Startseite unter „Sprechformen anzeigen“.
+- Funktioniert in Chrome (Android) und Safari (iPhone; dort muss Siri bzw. Diktieren eingeschaltet sein). Der Bildschirm bleibt an, solange die Sprache an ist.
+- Quittung: laut, Ton und große Anzeige lassen sich in den Einstellungen einzeln abschalten.
+
+## Autodarts (am Windows-PC)
+
+Autodarts stellt die Würfe auf dem PC unter `http://127.0.0.1:3180/api/state` bereit. Die Handy-App kann diese Adresse aus Sicherheitsgründen nicht direkt lesen. Deshalb läuft die App für Autodarts auf dem PC selbst, über eine kleine Brücke:
+
+1. Python 3 installieren (Microsoft Store, „Python 3.12“ oder neuer).
+2. Alle Dateien dieses Pakets in einen Ordner legen, z. B. `C:\Trainings-Zaehler`.
+3. Autodarts Desktop starten, Kameras laufen lassen.
+4. Im Ordner doppelklicken auf `autodarts-bridge.py` (oder in der Eingabeaufforderung `python autodarts-bridge.py`).
+5. Im Browser am PC `http://localhost:3181` öffnen. Im Training oben „Autodarts“ antippen: grün = verbunden.
+6. Ab dann trägt Autodarts jeden Dart selbst ein (501, Checken, Bob's 27, Technikserien), mit Trefferposition.
+
+Die Einheiten vom PC kommen wie gewohnt über „Alle exportieren“ ins Projekt.
+
+## Updates
+
+Wenn es eine neue Version gibt, ersetzt du `index.html` (und falls geändert `sw.js`) im Repository. Die App holt sich die neue Version beim nächsten Start mit Internet.
