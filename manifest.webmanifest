@@ -1,6 +1,6 @@
 {
-  "name": "Trainings-Zähler",
-  "short_name": "Zähler",
+  "name": "Dartmanager",
+  "short_name": "Dartmanager",
   "description": "Dart-Trainingszähler: 501, Stellen und Checken, Bob's 27, Technikserien.",
   "start_url": "./index.html",
   "scope": "./",

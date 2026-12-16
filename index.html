@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trainings-Zähler</title>
-<meta name="claude:search" content="Ein Dart-Trainingszähler fürs Handy mit großen Tasten. Man legt eine Trainingseinheit an und erfasst Block für Block: 501 mit Score, Rest oder Dart für Dart, Stellen und Checken, Bob's 27 und Technikserien, per Tippen, Sprache oder Autodarts. Dazu ein Spielmodus für mehrere Spieler mit X01, Cricket, Around the Clock, Shanghai, Killer, Halve-It, Count-Up und Baseball. Die App rechnet Rest, Average, Doppelquote und Darts pro Leg und exportiert ein Protokoll als Text. Ähnlich einer Dart-Scorer- oder Darts-Coach-App.">
+<title>Dartmanager</title>
+<meta name="claude:search" content="Der Dartmanager ist ein Dart-Trainingszähler fürs Handy mit großen Tasten. Man legt eine Trainingseinheit an und erfasst Block für Block: 501 mit Score, Rest oder Dart für Dart, Stellen und Checken, Bob's 27 und Technikserien, per Tippen, Sprache oder Autodarts. Dazu ein Spielmodus für mehrere Spieler mit X01, Cricket, Around the Clock, Shanghai, Killer, Halve-It, Count-Up und Baseball. Die App rechnet Rest, Average, Doppelquote und Darts pro Leg und exportiert ein Protokoll als Text. Ähnlich einer Dart-Scorer- oder Darts-Coach-App.">
 <meta name="theme-color" content="#141414">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Zähler">
+<meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@ main{max-width:640px;margin:0 auto;padding:0 14px 40px}
 #sync{font-size:13px;color:#c9c1ad;white-space:nowrap}
 #sync.ok::before{content:"● ";color:#3ccf7d}#sync.lokal::before{content:"● ";color:#e0a03a}#sync.fehler::before{content:"● ";color:var(--red)}
 </style>
-<header class="top"><div><h1 id="ttl">Trainings-Zähler</h1><span id="sync" class="lokal">lokal</span></div><div class="tools"><button data-a="mic" id="micBtn" class="mic" hidden>Sprache aus</button><button data-a="ad" id="adBtn" class="ad" hidden>Autodarts aus</button><button data-a="home" id="homeBtn" hidden>Übersicht</button></div></header>
+<header class="top"><div><h1 id="ttl">Dartmanager</h1><span id="sync" class="lokal">lokal</span></div><div class="tools"><button data-a="mic" id="micBtn" class="mic" hidden>Sprache aus</button><button data-a="ad" id="adBtn" class="ad" hidden>Autodarts aus</button><button data-a="home" id="homeBtn" hidden>Übersicht</button></div></header>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
@@ -401,7 +401,7 @@ const bdur=b=>b.start?((b.ende||Date.now())-b.start):0;
 function exportText(e){
   const L=[],tot=(e.ende||Date.now())-e.start;
   L.push(`# Einheit ${e.nr} – ${wday(e.datum)} ${fmtD(e.datum)}`,'');
-  L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${e.planQuelle||VARN[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Trainings-Zähler`,'');
+  L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${e.planQuelle||VARN[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Dartmanager`,'');
   if(e.schlaf||e.ermuedung!=null||e.koffein)L.push(`Zustand: Schlaf ${e.schlaf||'–'} · Ermüdung ${e.ermuedung??'–'}/10 · Koffein ${e.koffein?'ja':'nein'}`,'');
   L.push('## Blöcke');
   for(const b of e.bloecke){if(b.typ==='x01')continue;
@@ -439,7 +439,7 @@ function exportText(e){
   L.push('- Standarddoppel: '+(std.join(', ')||'keine Versuche erfasst')+'.');
   const src=new Set();e.bloecke.forEach(b=>JSON.stringify(b.data).includes('"src":"ad"')&&src.add(bt(b)));
   if(src.size)L.push('- Mit Autodarts erfasst: '+[...src].join(', ')+' (Trefferpositionen in den Rohdaten).');
-  L.push(`- Rohdaten pro Dart: Datenbank des Trainings-Zählers, Dokument einheiten/${e.id}.`);
+  L.push(`- Rohdaten pro Dart: Datenbank des Dartmanagers, Dokument einheiten/${e.id}.`);
   return L.join('\n')}
 
 /* ===== Sprache ===== */
@@ -759,12 +759,12 @@ function act(a,v,el){
   case'mic':V.on?voiceStop():voiceStart();break;
   case'ad':adToggle();break;
   case'sprachhilfe':openSheet(HILFE);break;
-  case'imp':openSheet(`<h2>Importieren</h2><p class="mute">Exportdatei des Trainings-Zählers wählen oder ihren Inhalt einfügen. Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.</p>
+  case'imp':openSheet(`<h2>Importieren</h2><p class="mute">Exportdatei des Dartmanagers wählen oder ihren Inhalt einfügen. Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.</p>
     <label for="if">Datei</label><input id="if" type="file" accept=".json,application/json,text/plain">
     <label for="ij" style="margin-top:10px">oder Inhalt einfügen</label><textarea id="ij" style="min-height:120px"></textarea>
     <p class="msg" id="im"></p><div class="bar"><button class="pri" data-a="impgo">Übernehmen</button><button data-a="close">Schließen</button></div>`);break;
   case'impgo':{const f=document.getElementById('if').files[0],t=document.getElementById('ij').value,out=document.getElementById('im');
-    const run=txt=>{try{const r=importData(txt);out.className='msg info';out.textContent=`${r.n} neu, ${r.u} aktualisiert, ${r.s} unverändert.`+(ART&&db?' Wird ins Projekt gespeichert.':'');if(ui.view==='start')renderStart()}catch(err){out.className='msg';out.textContent='Datei nicht lesbar: kein Export des Trainings-Zählers.'}};
+    const run=txt=>{try{const r=importData(txt);out.className='msg info';out.textContent=`${r.n} neu, ${r.u} aktualisiert, ${r.s} unverändert.`+(ART&&db?' Wird ins Projekt gespeichert.':'');if(ui.view==='start')renderStart()}catch(err){out.className='msg';out.textContent='Datei nicht lesbar: kein Export des Dartmanagers.'}};
     if(f)f.text().then(run);else if(t.trim())run(t);else{out.textContent='Erst eine Datei wählen oder Inhalt einfügen.'}break}
   case'copy':{const t=document.getElementById('xt');
     try{navigator.clipboard.writeText(t.value).then(()=>{el.textContent='Kopiert ✓'},()=>{t.select();el.textContent='Markiert – jetzt kopieren'})}catch(err){t.select();el.textContent='Markiert – jetzt kopieren'}break}
@@ -1071,7 +1071,7 @@ function renderStart(){
   const d=ui.sd||today(),ph=phaseFor(d);
   const list=Object.values(store).filter(e=>!e.geloescht).sort((a,b)=>b.start-a.start);
   const chg=list.filter(e=>(e.akt||0)>(set.lastExp||0)).length;
-  document.getElementById('ttl').textContent='Trainings-Zähler';
+  document.getElementById('ttl').textContent='Dartmanager';
   app.innerHTML=nav()+`<section class="card"><h2>Neue Einheit</h2>
   <div class="row"><div><label for="fd">Datum</label><input id="fd" type="date" value="${d}"></div>
   <div><label for="fn">Einheit-Nr.</label><input id="fn" type="number" inputmode="numeric" value="${nextNr()}"></div></div>
@@ -1171,8 +1171,9 @@ function rfAct(a,v){const e=E();
   case'rfa':{const [id,i]=v.split(':'),q=ui.rfF.find(x=>x.id===id);ui.rf[id]=ui.rf[id]===q.o[+i]?undefined:q.o[+i];const sc=document.querySelector('.sheet>div').scrollTop;showReflexion(e);document.querySelector('.sheet>div').scrollTop=sc;return true}
   case'rfsave':e.reflexion=ui.rfF.map(q=>({id:q.id,frage:q.f,antwort:ui.rf[q.id]||null,optionen:q.o}));ui.rfF=null;ui.rf=null;touch(e);closeSheet();render();showExport(e);return true;
   case'rfskip':ui.rfF=null;ui.rf=null;touch(e);closeSheet();render();showExport(e);return true;
-  case'abort':openSheet(`<h2>Einheit abbrechen?</h2><p>Die Einheit wird verworfen und gelöscht. Sie erscheint nicht im Protokoll und nicht beim Koordinator.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(cur)}">Abbrechen und verwerfen</button><button data-a="close">Weiter trainieren</button></div>`);return true;
-  case'edel':{const x=store[v];openSheet(`<h2>Einheit ${esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
+  case'abort':openSheet(`<h2>Einheit abbrechen?</h2><p>Die Einheit wird verworfen und gelöscht. Sie erscheint nicht im Protokoll und nicht beim Koordinator.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(cur)}">Abbrechen und verwerfen</button><button data-a="close">Weiter trainieren</button></div>`);return true;
+  case'edel':{const x=store[v];openSheet(`<h2>Einheit ${esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
+  case'edel2':{const x=store[v];openSheet(`<h2>Wirklich endgültig löschen?</h2><p><b>Einheit ${esc(x?x.nr:'')}${x&&x.datum?' vom '+esc(fmtD(x.datum)):''}</b>${x&&x.bloecke?(n=>' mit '+n+(n===1?' begonnenen Block':' begonnenen Blöcken'))(x.bloecke.filter(b=>b.start).length):''} wird gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Ja, endgültig löschen</button><button class="pri" data-a="close">Nein, behalten</button></div>`);return true}
   case'edelgo':store[v]={id:v,geloescht:true,akt:Date.now()};saveLocal();pending.add(v);if(db){clearTimeout(wt);wt=setTimeout(flush,300)}
     if(cur===v){cur=null;ui.view='start';if(V.on)voiceStop()}closeSheet();render();ack('Einheit gelöscht');return true;
   }return false}

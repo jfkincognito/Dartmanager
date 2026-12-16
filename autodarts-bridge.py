@@ -1,4 +1,4 @@
-"""Brücke zwischen Autodarts und dem Trainings-Zähler (Windows-PC am Board).
+"""Brücke zwischen Autodarts und dem Dartmanager (Windows-PC am Board).
 
 Start:  python autodarts-bridge.py        (im Ordner mit index.html)
 Dann im Browser auf diesem PC öffnen:  http://localhost:3181
@@ -48,5 +48,5 @@ class Bruecke(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
-print(f"Trainings-Zähler: http://localhost:{PORT}   (Autodarts: {ZIEL})")
+print(f"Dartmanager: http://localhost:{PORT}   (Autodarts: {ZIEL})")
 http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Bruecke).serve_forever()

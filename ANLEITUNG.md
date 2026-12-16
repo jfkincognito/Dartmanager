@@ -1,4 +1,4 @@
-# Trainings-Zähler – eigenständige Handy-App
+# Dartmanager – eigenständige Handy-App
 
 Diese App läuft ohne Claude-Anmeldung und offline. Die Daten bleiben auf dem Handy, bis du sie exportierst.
 
@@ -23,7 +23,7 @@ Hinweis: Bei „Public“ kann jeder mit der Adresse die leere App öffnen. Dein
 ## Daten ins Projekt bringen
 
 1. In der Handy-App auf der Startseite „Alle exportieren“. Die Datei z. B. in „Dateien“ sichern oder dir selbst schicken.
-2. Die Claude-Version des Trainings-Zählers öffnen (angemeldet) → „Importieren“ → Datei wählen → „Übernehmen“.
+2. Die Claude-Version des Dartmanagers öffnen (angemeldet) → „Importieren“ → Datei wählen → „Übernehmen“.
 3. Oben rechts erscheint „im Projekt gespeichert“. Jetzt hat der Koordinator die Daten.
 
 Mehrfach importieren schadet nicht: Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.
