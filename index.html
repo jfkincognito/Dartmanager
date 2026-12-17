@@ -152,6 +152,7 @@ th{font-weight:600;color:var(--mute);font-size:13px}
 .list .lrow button:first-child{display:flex;text-align:left;justify-content:space-between;gap:10px;align-items:center;background:transparent;border-radius:0;padding:10px 2px}
 button.x{flex:none;width:44px;background:transparent;color:var(--mute);font-size:18px}
 button.x:hover{color:var(--red)}
+.espc{border-color:var(--grn);border-width:2px}
 .x.lock{width:44px;text-align:center;font-size:14px;opacity:.45}
 .pcard{border-bottom:1px solid var(--line);padding:10px 0}
 .sboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px}
@@ -264,7 +265,7 @@ function plan(v,n){
 const TYPES=['auf','check','tech','x01','bob'];
 const init=t=>({auf:{ok:[]},check:{reste:[],offen:[]},tech:{a:[]},x01:{legs:[{a:[]}],offen:[]},bob:{h:[]}})[t];
 const mkBlock=s=>({id:rid(),typ:s.typ,cfg:s.cfg||{},data:init(s.typ),start:null,ende:null});
-function bt(b){return b.typ==='tech'?b.cfg.art:b.typ==='x01'?'501 · Best of '+(b.cfg.bestOf||5):{auf:'Aufwärmen',check:'Stellen und Checken',bob:"Bob's 27"}[b.typ]}
+function bt(b){if(b.cfg&&b.cfg.liste==='einspielen')return'Körper und Augen';if(b.typ==='check'&&b.cfg.einspielen)return'Checken';if(b.typ==='x01'&&b.cfg.einspielen)return'Match · Best of '+(b.cfg.bestOf||5);return b.typ==='tech'?b.cfg.art:b.typ==='x01'?'501 · Best of '+(b.cfg.bestOf||5):{auf:'Aufwärmen',check:'Stellen und Checken',bob:"Bob's 27"}[b.typ]}
 function nextNr(){let m=2;for(const id in store){const e=store[id];if(!e.geloescht&&e.nr>m)m=e.nr}return m+1}
 const E=()=>store[cur];
 const B=()=>E().bloecke[ui.blk];
@@ -312,13 +313,14 @@ function x01Enter(b,mode,val){
   if(s>180||BAD.has(s))return nack('Unmöglicher Score: '+s+'.');
   const nr=r-s;
   if(nr===0){if(!inRange(r))return nack('Rest '+r+' geht nicht mit drei Darts.');
+    if(b.cfg.einspielen){if(matchVorbei(b))return;snap();pushVisit(b,{s:r,n:3,rest:0});const t=legEnde(b,true);commit();return ack('Gecheckt! '+t,'Gecheckt!')}
     snap();const fast=isFast(),li=b.data.legs.length-1;pushVisit(b,{s:r,n:3,rest:0,fast});
     b.data.frage={l:li,i:b.data.legs[li].a.length-1,co:true};ui.dqMore=false;ui.coDart=minDarts(r)===3?3:null;ui.coDbl=ziel(r);commit();
     return ack('gecheckt! Mit welchem Dart, auf welches Doppel?','Gecheckt!')}
   snap();const fast=isFast();
   if(nr<0||nr===1)pushVisit(b,{s:0,n:3,rest:r,bust:true,fast});
   else pushVisit(b,{s,n:3,rest:nr,fast});
-  if(inRange(r)){b.data.frage={l:b.data.legs.length-1,i:lastLeg(b).a.length-1};ui.dqMore=false;commit();
+  if(inRange(r)&&!b.cfg.einspielen){b.data.frage={l:b.data.legs.length-1,i:lastLeg(b).a.length-1};ui.dqMore=false;commit();
     return ack(nr<0||nr===1?'überworfen, Rest '+r+'. Darts aufs Doppel?':'notiert, Rest '+nr+'. Darts aufs Doppel?','Darts aufs Doppel?')}
   commit();ack(nr<0||nr===1?'überworfen, Rest '+r:'notiert, Rest '+nr)}
 function dqAdd(b,z){const {f,a}=fq(b);if(!a)return;
@@ -347,7 +349,7 @@ function x01Bust(b){
   if(frageOffen(b))return nack('Erst die Doppelfrage beantworten.');
   const l=lastLeg(b),r=legRest(l),of=b.data.offen||[];snap();
   if(of.length)pushVisit(b,{s:0,n:of.length,rest:r,bust:true,d:of.slice()});
-  else{pushVisit(b,{s:0,n:3,rest:r,bust:true});if(inRange(r)){b.data.frage={l:b.data.legs.length-1,i:l.a.length-1};b.data.offen=[];commit();return ack('überworfen, Rest '+r+'. Darts aufs Doppel?','Darts aufs Doppel?')}}
+  else{pushVisit(b,{s:0,n:3,rest:r,bust:true});if(inRange(r)&&!b.cfg.einspielen){b.data.frage={l:b.data.legs.length-1,i:l.a.length-1};b.data.offen=[];commit();return ack('überworfen, Rest '+r+'. Darts aufs Doppel?','Darts aufs Doppel?')}}
   b.data.offen=[];commit();ack('überworfen, Rest '+r)}
 
 /* ===== Stellen und Checken ===== */
@@ -369,6 +371,7 @@ function bobHit(b,n,ex){if(b.data.h.length>=21)return nack("Bob's 27 ist fertig.
   b.data.fast=b.data.fast||[];if(isFast())b.data.fast.push(b.data.h.length-1);
   commit();const s=bobStats(b),i=b.data.h.length;ack('notiert, Stand '+s.s+(i<21?', nächstes '+(i<20?'Doppel '+(i+1):'Bull'):'. Fertig.'))}
 function techAuf(b,ex){snap();const a={t:Date.now()};if(ex)a.d=ex;b.data.a.push(a);commit();const n=b.data.a.length;
+  if(b.cfg.einwerfen)return ack(n%3===0?ROUTINE:'Aufnahme '+n,null,true);
   ack(n%5===0?'Serie '+n/5+' fertig. Pause.':'Aufnahme '+(n%5)+' von 5',null,true)}
 
 /* ===== Undo, Fehltipp, Quittung ===== */
@@ -401,7 +404,13 @@ const bdur=b=>b.start?((b.ende||Date.now())-b.start):0;
 /* ===== Export ===== */
 function exportText(e){
   const L=[],tot=(e.ende||Date.now())-e.start;
-  L.push(`# Einheit ${e.nr} – ${wday(e.datum)} ${fmtD(e.datum)}`,'');
+  L.push(e.kontext==='einspielen'?`# Einspielen vor dem Wettkampf – ${wday(e.datum)} ${fmtD(e.datum)}`:`# Einheit ${e.nr} – ${wday(e.datum)} ${fmtD(e.datum)}`,'');
+  if(e.kontext==='einspielen'){const x=e.bloecke.find(b=>b.typ==='x01'),st=x?legStand(x):null,ck=e.bloecke.filter(b=>b.typ==='check').flatMap(b=>b.data.reste),ew=e.bloecke.filter(b=>b.cfg.einwerfen).reduce((n,b)=>n+b.data.a.length,0);
+    L.push(`Kontext: einspielen (nicht in Trainings- und Testauswertungen) · ${e.uhrzeit} Uhr · ${e.planQuelle||''} · Dauer ${mins(tot)} min`,'','## Ablauf');
+    e.bloecke.forEach(b=>L.push(`- ${bt(b)}: ${b.start?mins(bdur(b))+' min':'nicht gemacht'}${b.typ==='auf'&&b.start?' ('+b.data.ok.map(i=>AUF_E[i].replace(/ \(.*\)/,'')).join(', ')+')':''}`));
+    L.push('',`Einwerfen: ${ew} Aufnahmen · Checken: ${ck.length} Reste, ${ck.filter(r=>r.gecheckt).length} gecheckt · Match: ${st?st.g+':'+st.v:'–'}`);
+    if(e.wettkampf){const w=e.wettkampf;L.push('','## Wettkampf-Notiz (Kontext wettkampf)',`- Ergebnis: ${w.ergebnis||'–'}`,`- Average: ${w.average!=null?de(w.average):'–'}`,`- Gefühl: ${w.gefuehl||'–'}`,`- Auffälligkeiten: ${w.notiz||'–'}`)}
+    L.push('',`Rohdaten: Datenbank des Dartmanagers, Dokument einheiten/${e.id}.`);return L.join('\n')}
   L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${e.planQuelle||VARN[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Dartmanager`,'');
   if(e.schlaf||e.ermuedung!=null||e.koffein)L.push(`Zustand: Schlaf ${e.schlaf||'–'} · Ermüdung ${e.ermuedung??'–'}/10 · Koffein ${e.koffein?'ja':'nein'}`,'');
   L.push('## Blöcke');
@@ -499,7 +508,9 @@ function command(t){
   V.ask=null;
   if(b.typ==='bob'){const n=has(/\b(keinen|keiner|nichts)\b/)?0:num();if(n!=null&&n<=3){bobHit(b,n);return true}return false}
   if(b.typ==='tech'){if(has(/\b(aufnahme|weiter|ok|okay|passt|fertig|gut|ja|next)\b/)){techAuf(b);return true}return false}
-  if(b.typ==='auf')return false;
+  if(b.typ==='auf'){if(has(/\b(weiter|fertig)\b/)){act('bdone');return true}return false}
+  if(b.typ==='check'&&b.cfg.einspielen){if(has(/\bgecheckt\b/)){chkE(b,true);return true}if(has(/\b(weiter|nicht|daneben|vorbei)\b/)){chkE(b,false);return true}return false}
+  if(b.typ==='x01'&&b.cfg.einspielen){if(has(/\bverloren\b/)){legVerloren(b);return true}if(has(/\bgewonnen\b/)){x01Enter(b,'score',legRest(lastLeg(b)));return true}}
   if(b.typ==='x01'&&frageOffen(b)&&fq(b).f.co){let ok=false;
     const mz=t.match(/doppel (\d+)|\bbull\b/);
     if(mz&&has(/\b(daneben|vorbei|verfehlt)\b/)){dqAdd(b,mz[1]?'D'+mz[1]:'Bull');return true}
@@ -582,7 +593,7 @@ function render(){
 function chk(id,on,t){return `<label class="sw"><input type="checkbox" id="${id}" ${on?'checked':''}> ${t}</label>`}
 function renderEinheit(){
   const e=E(),b=B();
-  document.getElementById('ttl').textContent='Einheit '+e.nr;
+  document.getElementById('ttl').textContent=e.kontext==='einspielen'?'Einspielen':'Einheit '+e.nr;
   let h=`<div class="card" style="padding:10px 12px"><div class="bhead"><span class="mute">${esc(wday(e.datum))} ${esc(fmtD(e.datum))} · Phase ${esc(e.phase)}</span><span class="timer" data-since="${e.start}" data-until="${e.ende||''}"></span></div>
   <nav class="chips" aria-label="Blöcke">${e.bloecke.map((x,i)=>`<button data-a="blk" data-v="${i}" class="${i===ui.blk?'on':''} ${x.ende?'done':''}">${esc(bt(x))}</button>`).join('')}<button data-a="addsheet">+ Block</button></nav>
   ${V.on?`<p class="mute" id="heard" style="margin:2px 0 0">${V.heard?'Gehört: „'+esc(V.heard)+'“':(set.wake?'Hört zu. Beginnen mit „'+esc(set.wakeWord)+'“.':'Hört zu.')}</p>`:''}</div>`;
@@ -594,7 +605,7 @@ function renderEinheit(){
   <div class="bar"><button class="small" data-a="bmove" data-v="-1" ${ui.blk?'':'disabled'}>◀ nach vorn</button><button class="small" data-a="bmove" data-v="1" ${ui.blk<e.bloecke.length-1?'':'disabled'}>nach hinten ▶</button><button class="small" data-a="bdel">Block entfernen</button></div></section>`;
   h+=`<section class="card"><h2>Notizen</h2><label for="ne">Eigene Einordnung (Stimmung, Gefühl, was auffiel)</label><textarea id="ne">${esc(e.einordnung)}</textarea>
   <label for="np" style="margin-top:10px">Plan, Wünsche, Material, Termine</label><textarea id="np">${esc(e.plan)}</textarea></section>
-  <div class="bar"><button data-a="exp" data-v="${esc(e.id)}">Protokoll als Text</button>${e.ende?'<button data-a="refl">Reflexion</button>':''}<button class="pri" data-a="end">${e.ende?'Einheit beendet':'Einheit beenden'}</button></div>
+  <div class="bar"><button data-a="exp" data-v="${esc(e.id)}">Protokoll als Text</button>${e.ende?(e.kontext==='einspielen'?'<button data-a="wk">Wettkampf-Notiz</button>':'<button data-a="refl">Reflexion</button>'):''}<button class="pri" data-a="end">${e.ende?'Einheit beendet':'Einheit beenden'}</button></div>
   ${e.ende||!delOK(e)?'':'<div class="bar"><button class="small" data-a="abort">Einheit abbrechen (verwerfen)</button></div>'}`;
   const ae=document.activeElement,keep=ae&&(ae.id==='ne'||ae.id==='np')?ae.id:null;
   app.innerHTML=h;
@@ -603,7 +614,7 @@ function renderEinheit(){
   for(const id of ['ne','np'])document.getElementById(id).oninput=ev=>{E()[id==='ne'?'einordnung':'plan']=ev.target.value;clearTimeout(nt);nt=setTimeout(()=>touch(E()),900)};
   tick()}
 
-function pAuf(b){return `<p class="mute">Häkchen setzen, was gemacht wurde.</p>`+AUF.map((t,i)=>`<button class="tick ${b.data.ok.includes(i)?'on':''}" data-a="auf" data-v="${i}">${b.data.ok.includes(i)?'✓':'○'} ${esc(t)}</button>`).join('')}
+function pAuf(b){if(b.cfg&&b.cfg.liste==='einspielen')return pAufE(b);return `<p class="mute">Häkchen setzen, was gemacht wurde.</p>`+AUF.map((t,i)=>`<button class="tick ${b.data.ok.includes(i)?'on':''}" data-a="auf" data-v="${i}">${b.data.ok.includes(i)?'✓':'○'} ${esc(t)}</button>`).join('')}
 function dartPad(){
   return `<div class="mul">${['S','D','T'].map(m=>`<button data-a="mul" data-v="${m}" class="${ui.mul===m?'on':''}">${{S:'Single',D:'Doppel',T:'Triple'}[m]}</button>`).join('')}</div>
   <div class="nums">${Array.from({length:20},(_,i)=>`<button data-a="dz" data-v="${i+1}">${i+1}</button>`).join('')}<button data-a="dz" data-v="25" style="grid-column:span 2">Bull ${ui.mul==='D'?'50':'25'}</button><button data-a="dz" data-v="0" style="grid-column:span 3">0 · außen / daneben</button></div>`}
@@ -626,7 +637,7 @@ function pFrage(b){const {f,l,a}=fq(b),prev=f.i?l.a[f.i-1].rest:501,tmp=a.dqTmp|
   <div class="dbl">${sug.map(z=>`<button data-a="dqadd" data-v="${z}">${z} ✗</button>`).join('')}<button data-a="dqmore">${ui.dqMore?'weniger':'andere …'}</button></div>
   ${ui.dqMore?`<div class="dbl">${[...Array.from({length:20},(_,i)=>'D'+(i+1)),'Bull'].filter(z=>!sug.includes(z)).map(z=>`<button data-a="dqadd" data-v="${z}">${z}</button>`).join('')}</div>`:''}
   <div class="hit" style="grid-template-columns:1fr 1fr"><button data-a="dqnone">Keiner</button><button class="y" data-a="dqdone" ${tmp.length?'':'disabled'}>Fertig (${tmp.length})</button></div></div>`}
-function pX01(b){
+function pX01(b){if(b.cfg.einspielen)return pX01E(b);
   const l=lastLeg(b),r=legRest(l),of=b.data.offen||[],r0=r-of.reduce((s,d)=>s+d.v,0),mode=x01Mode(b);
   const done=b.data.legs.filter(x=>x.a.length),st=done.map(legStats),D=st.reduce((s,x)=>s+x.darts,0),P=st.reduce((s,x)=>s+x.pts,0),ls=legStats(l);
   let h=`<div class="board"><div class="lbl">Leg ${b.data.legs.length} · Aufnahme ${l.a.length+1}${of.length?' · Dart '+(of.length+1):''}${AD.on?' · Autodarts':''}</div><div class="big num">${r0}</div>
@@ -643,7 +654,7 @@ function pX01(b){
 function legList(b){return `<h3>Legs</h3>`+b.data.legs.map((x,i)=>{if(!x.a.length)return'';const s=legStats(x);
     return `<div style="margin-top:8px"><b>Leg ${i+1}</b> <span class="mute">· ${s.darts} Darts · Ø ${de(s.avg)}${s.unvoll?' · Doppel unvollständig':s.att.length?' · Doppel '+s.att.filter(d=>d.drin).length+'/'+s.att.length:''}${!s.unvoll&&s.after!=null?' · nach 1. verpasstem Std-Doppel '+s.after:''}${s.fertig?' · ✓':''}</span>
     <div class="visits">${x.a.map(a=>`<span class="${a.bust?'b':''}">${a.d?esc(a.d.map(dl).join(' ')):a.s}${a.dq&&a.dq.length?' ('+esc(a.dq.map(q=>q.ziel).join(' '))+' ✗)':''}${a.bust?' ✗':' → '+a.rest}</span>`).join('')}</div></div>`}).reverse().join('')}
-function pCheck(b){
+function pCheck(b){if(b.cfg.einspielen)return pCheckE(b);
   const {i,r}=chkCur(b),R=b.data.reste,g=R.filter(x=>x.gecheckt).length,n=b.cfg.anzahl||10,of=b.data.offen||[];
   const r0=r-of.reduce((s,d)=>s+d.v,0),dd=ui.chkDbl||chkDblDefault(r),mode=AD.on?'dart':ui.chkMode;
   let h=`<div class="board"><div class="lbl">Rest ${Math.min(i+1,99)} von ${n} · gecheckt ${g}/${R.length}</div><div class="big num">${of.length?r0:r}</div><div class="side">Weg im Plan<br><b>${esc(WEG[r]||'–')}</b></div></div>
@@ -663,7 +674,7 @@ function pBob(b){
   let st=27;
   h+=`<div class="grid21">${Array.from({length:21},(_,k)=>{const v=k<20?2*(k+1):50;let t='';if(k<i){st+=H[k]?H[k]*v:-v;t=H[k]+'<b>'+st+'</b>'}return `<div class="${k===i?'cur':''}">${k<20?'D'+(k+1):'Bull'}<br>${t||'&nbsp;'}</div>`}).join('')}</div>`;
   return h}
-function pTech(b){
+function pTech(b){if(b.cfg.einwerfen)return pEinwerfen(b);
   const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,last=a[n-1];
   let h=`<div class="board"><div class="lbl">${n>=ser*5?'Alle '+ser+' Serien geschafft':'Serie '+sn+' von '+ser}</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>5 × 3 Darts je Serie</div></div>`;
   if(n&&inS===0)h+=`<p class="msg info">Serie ${sn-1} fertig. Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>`;
@@ -712,7 +723,7 @@ const HILFE=`<h2>Sprechformen</h2><p class="mute">Mit Aktivierungswort davor, z.
 
 /* ===== Aktionen ===== */
 function act(a,v,el){
-  if(gAct(a,v)||planAct(a,v)||rfAct(a,v))return;
+  if(gAct(a,v)||planAct(a,v)||rfAct(a,v)||einspAct(a,v))return;
   const e=cur&&store[cur],b=e&&e.bloecke&&e.bloecke[ui.blk];
   switch(a){
   case'home':ui.view=ui.view==='spiel'?'spiele':'start';cur=null;ui.msg='';ui.warn='';if(V.on)voiceStop();render();break;
@@ -753,7 +764,7 @@ function act(a,v,el){
   case'bob':bobHit(b,+v);break;
   case'tw':techAuf(b);break;
   case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
-  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}if(V.on)voiceStop();render();if(!e.reflexion)showReflexion(e);else showExport(e);break;
+  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}if(V.on)voiceStop();render();if(e.kontext==='einspielen')showAbschluss(e);else if(!e.reflexion)showReflexion(e);else showExport(e);break;
   case'refl':showReflexion(e);break;
   case'exp':showExport(store[v]);break;
   case'xfile':exportFile();break;
@@ -1084,7 +1095,9 @@ function renderStart(){
   <div><label for="fe">Ermüdung (0 frisch – 10 erschöpft)</label><select id="fe"><option value="">–</option>${Array.from({length:11},(_,i)=>`<option value="${i}">${i}</option>`).join('')}</select></div></div>
   ${chk('fk',false,'Koffein in den letzten 3 Stunden')}
   <div class="bar"><button data-a="planer">Plan anpassen</button><button class="pri" data-a="new">Einheit starten</button></div></section>
-  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<div class="lrow"><button data-a="open" data-v="${esc(e.id)}"><span><b>Einheit ${esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc((e.planQuelle||VARN[e.variante]||'').replace(/^Trainer-Vorschlag \((.*)\)$/,'$1'))}${e.ende?'':' · offen'}${e.test?' · Test':''}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)}</small></button>${delOK(e)?`<button class="x" data-a="edel" data-v="${esc(e.id)}" aria-label="Einheit löschen">✕</button>`:'<span class="x lock" title="Älter als 24 Stunden, nicht mehr löschbar" aria-label="nicht mehr löschbar"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg></span>'}</div>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
+  <section class="card espc"><h2>Einspielen vor dem Wettkampf</h2><p class="mute" style="margin:0">Kein Training, keine Messung: Körper und Augen, lockeres Einwerfen, Checken auf die Standarddoppel, Match Best of 5.</p>
+  <div class="row" style="margin-top:8px"><div><label for="fesp">Dauer</label><select id="fesp"><option value="40">etwa 40 min</option><option value="30">etwa 30 min</option><option value="20">etwa 20 min</option></select></div><div style="flex:0 0 auto"><button class="go" style="margin:0;min-width:150px" data-a="esp">Einspielen</button></div></div></section>
+  <section class="card"><h2>Gespeicherte Einheiten</h2><div class="list">${list.length?list.map(e=>`<div class="lrow"><button data-a="open" data-v="${esc(e.id)}"><span><b>${e.kontext==='einspielen'?'Einspielen':'Einheit '+esc(e.nr)}</b> · ${esc(wday(e.datum))} ${esc(fmtD(e.datum))} <small>· ${esc((e.planQuelle||VARN[e.variante]||'').replace(/^Trainer-Vorschlag \((.*)\)$/,'$1'))}${e.ende?'':' · offen'}${e.test?' · Test':''}</small></span><small>${esc(e.bloecke.filter(b=>b.start).length)}/${esc(e.bloecke.length)}</small></button>${delOK(e)?`<button class="x" data-a="edel" data-v="${esc(e.id)}" aria-label="Einheit löschen">✕</button>`:'<span class="x lock" title="Älter als 24 Stunden, nicht mehr löschbar" aria-label="nicht mehr löschbar"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3"/></svg></span>'}</div>`).join(''):'<p class="mute">Noch keine Einheit erfasst.</p>'}</div></section>
   <section class="card"><h2>Daten austauschen</h2>
   <p class="mute" style="margin:0">${ART?'Datei aus der Handy-App hier importieren. Danach liegen die Einheiten im Projekt beim Koordinator.':'Nach dem Training alle Einheiten als Datei exportieren und in der Claude-Version importieren. So bekommt der Koordinator die Daten.'}</p>
   ${!ART&&chg?`<p class="msg">${chg} ${chg===1?'Einheit':'Einheiten'} seit dem letzten Export geändert.</p>`:''}
@@ -1174,10 +1187,75 @@ function rfAct(a,v){const e=E();
   case'rfsave':e.reflexion=ui.rfF.map(q=>({id:q.id,frage:q.f,antwort:ui.rf[q.id]||null,optionen:q.o}));ui.rfF=null;ui.rf=null;touch(e);closeSheet();render();showExport(e);return true;
   case'rfskip':ui.rfF=null;ui.rf=null;touch(e);closeSheet();render();showExport(e);return true;
   case'abort':if(!delOK(e)){nack('Diese Einheit ist älter als 24 Stunden und kann nicht mehr verworfen werden.');return true}openSheet(`<h2>Einheit abbrechen?</h2><p>Die Einheit wird verworfen und gelöscht. Sie erscheint nicht im Protokoll und nicht beim Koordinator.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(cur)}">Abbrechen und verwerfen</button><button data-a="close">Weiter trainieren</button></div>`);return true;
-  case'edel':{const x=store[v];if(!delOK(x)){nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>Einheit ${esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
-  case'edel2':{const x=store[v];if(!delOK(x)){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>Wirklich endgültig löschen?</h2><p><b>Einheit ${esc(x?x.nr:'')}${x&&x.datum?' vom '+esc(fmtD(x.datum)):''}</b>${x&&x.bloecke?(n=>' mit '+n+(n===1?' begonnenen Block':' begonnenen Blöcken'))(x.bloecke.filter(b=>b.start).length):''} wird gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Ja, endgültig löschen</button><button class="pri" data-a="close">Nein, behalten</button></div>`);return true}
+  case'edel':{const x=store[v];if(!delOK(x)){nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>${x&&x.kontext==='einspielen'?'Einspielen':'Einheit '+esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
+  case'edel2':{const x=store[v];if(!delOK(x)){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>Wirklich endgültig löschen?</h2><p><b>${x&&x.kontext==='einspielen'?'Einspielen':'Einheit '+esc(x?x.nr:'')}${x&&x.datum?' vom '+esc(fmtD(x.datum)):''}</b>${x&&x.bloecke?(n=>' mit '+n+(n===1?' begonnenen Block':' begonnenen Blöcken'))(x.bloecke.filter(b=>b.start).length):''} wird gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Ja, endgültig löschen</button><button class="pri" data-a="close">Nein, behalten</button></div>`);return true}
   case'edelgo':if(!delOK(store[v])){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}store[v]={id:v,geloescht:true,akt:Date.now()};saveLocal();pending.add(v);if(db){clearTimeout(wt);wt=setTimeout(flush,300)}
     if(cur===v){cur=null;ui.view='start';if(V.on)voiceStop()}closeSheet();render();ack('Einheit gelöscht');return true;
+  }return false}
+
+/* ===== Einspielen vor dem Wettkampf (Auftrag 5) ===== */
+const AUF_E=['Einbeinstand links (1 min, freier Fuß schreibt Zahlen)','Einbeinstand rechts (1 min)','Blicksprünge Bull ↔ D20 (etwa 20-mal, Kopf ruhig)','Blicksprünge D16 ↔ D8 (etwa 20-mal)'];
+const ROUTINE='Fuß – Ausatmen – Punkt';
+const isE=b=>!!(b&&b.cfg&&(b.cfg.einspielen||b.cfg.einwerfen||b.cfg.liste==='einspielen'));
+function planEinspielen(min){const m={40:[5,10,10],30:[4,6,6],20:[3,3,3]}[min]||[5,10,10];
+  return[{typ:'auf',cfg:{liste:'einspielen',min:m[0]}},{typ:'tech',cfg:{art:'Einwerfen',ziel:'T20',min:m[1],einwerfen:true}},{typ:'check',cfg:{einspielen:true,min:m[2]}},{typ:'x01',cfg:{bestOf:5,einspielen:true}}]}
+function startEinspielen(min){const d=today(),ph=phaseFor(d),t=new Date(),id='s'+d.replace(/-/g,'')+'-'+rid();
+  store[id]={id,schema:'trainings-zaehler/1',kontext:'einspielen',nr:null,datum:d,uhrzeit:pad(t.getHours())+':'+pad(t.getMinutes()),start:Date.now(),ende:null,phase:ph.name,phaseNr:ph.n,variante:'einspielen',planQuelle:'Einspielen vor dem Wettkampf ('+min+' min)',einordnung:'',plan:'',bloecke:planEinspielen(min).map(mkBlock)};
+  store[id].bloecke[0].start=Date.now();cur=id;ui.view='e';ui.blk=0;ui.msg='';ui.warn='';undo=[];touch(store[id]);render();
+  if(V.on)speak('Einspielen. Zuerst Körper und Augen.')}
+const elapsed=b=>b.start?(Date.now()-b.start):0;
+const zeitUm=b=>b.cfg.min&&elapsed(b)>=b.cfg.min*60000;
+function zielZeit(b){return b.cfg.min?`<span class="timer" data-since="${b.start||''}" data-until="${b.ende||''}"></span> von ${b.cfg.min}:00`:''}
+function pAufE(b){return `<div class="board"><div class="lbl">Körper und Augen</div><div class="big num" style="font-size:44px">${b.cfg.min} min</div><div class="side">${zielZeit(b)}</div></div><p class="mute">Ruhig, ohne Eile. Häkchen setzen, was gemacht ist.</p>`+AUF_E.map((t,i)=>`<button class="tick ${b.data.ok.includes(i)?'on':''}" data-a="auf" data-v="${i}">${b.data.ok.includes(i)?'✓':'○'} ${esc(t)}</button>`).join('')}
+function pEinwerfen(b){const n=b.data.a.length;
+  return `<div class="board"><div class="lbl">Lockeres Einwerfen auf ${esc(b.cfg.ziel||'T20')}</div><div class="big num">${n}<span style="font-size:28px"> Aufnahmen</span></div><div class="side">${zielZeit(b)}</div></div>
+  <p class="mute" style="margin:8px 0">Kein Score, nur Takt. Vor jeder Aufnahme: <b>${ROUTINE}</b>.</p>
+  ${zeitUm(b)?`<p class="msg info">Zeit erreicht. Mit einem guten Wurf aufhören, dann „Block fertig“.</p>`:''}
+  <button class="auf" data-a="tw">Aufnahme ✓</button>`}
+function pCheckE(b){const {r}=chkCur(b),R=b.data.reste;
+  return `<div class="board"><div class="lbl">Checken auf die Standarddoppel</div><div class="big num">${r}</div><div class="side">Weg<br><b>${esc(WEG[r]||'–')}</b><br>${zielZeit(b)}</div></div>
+  <p class="turn">Vor dem Doppel: <b>„Checkcheck“</b></p>
+  <div class="dbl" aria-label="Rest wählen">${CL.map(x=>`<button data-a="chkrest" data-v="${x}" class="${x===r?'on':''}">${x}</button>`).join('')}</div>
+  ${zeitUm(b)?`<p class="msg info">Zeit erreicht. Der nächste Check beendet den Block.</p>`:''}
+  <div class="chk"><button data-a="chke" data-v="1" style="grid-column:span 2">Gecheckt</button><button class="no" data-a="chke" data-v="0" style="grid-column:auto">Weiter</button></div>
+  <p class="mute">${R.length} ${R.length===1?'Rest':'Reste'} geworfen.</p>`}
+function chkE(b,ok){const {r}=chkCur(b);snap();b.data.reste.push({rest:r,modus:'einspielen',gecheckt:ok,mitDart:null,doppel:ok?chkDblDefault(r):null,t:Date.now()});ui.chkRest=null;
+  if(ok&&zeitUm(b)){b.ende=Date.now();const e=E(),nx=e.bloecke.findIndex((x,i)=>i>ui.blk&&!x.ende);if(nx>=0){ui.blk=nx;if(!B().start)B().start=Date.now()}touch(e);render();return ack('Gecheckt. Jetzt das Match, Best of 5.','Gecheckt!')}
+  commit();const n=chkCur(b).r;ack(ok?'Gecheckt. Nächster Rest '+n:'Weiter, Rest '+n,ok?'Gecheckt!':null,!ok)}
+const legErg=b=>b.data.erg||(b.data.erg=[]);
+function legStand(b){const e=legErg(b);return{g:e.filter(x=>x==='g').length,v:e.filter(x=>x==='v').length}}
+const matchVorbei=b=>{const s=legStand(b),need=Math.ceil((b.cfg.bestOf||5)/2);return s.g>=need||s.v>=need};
+function legEnde(b,won){const s0=legStand(b);legErg(b).push(won?'g':'v');const s=legStand(b),need=Math.ceil((b.cfg.bestOf||5)/2);
+  if(s.g>=need||s.v>=need)return s.g>=need?'Match gewonnen, '+s.g+' zu '+s.v+'. Stark!':'Match vorbei, '+s.g+' zu '+s.v+'. Gut eingespielt, jetzt zählt der Wettkampf.';
+  return (won?'Leg gewonnen':'Leg abgehakt')+', Stand '+s.g+' zu '+s.v+'. '+ROUTINE+'.'}
+function legVerloren(b){if(matchVorbei(b))return;snap();const l=lastLeg(b);if(l.a.length)b.data.legs.push({a:[]});b.data.offen=[];const t=legEnde(b,false);commit();ack(t,'Stand '+legStand(b).g+':'+legStand(b).v)}
+function pX01E(b){const l=lastLeg(b),r=legRest(l),s=legStand(b);
+  if(matchVorbei(b))return `<div class="board"><div class="lbl">Match Best of ${b.cfg.bestOf||5}</div><div class="big num">${s.g}:${s.v}</div><div class="side">Match vorbei</div></div><p class="msg info">${s.g>s.v?'Gewonnen. Mit gutem Gefühl in den Wettkampf.':'Gut eingespielt. Jetzt zählt der Wettkampf.'}</p><div class="bar"><button class="pri" data-a="end">Einspielen beenden</button></div>`;
+  return `<div class="board"><div class="lbl">Match · Leg ${s.g+s.v+1} · Stand ${s.g}:${s.v}</div><div class="big num">${r}</div><div class="side">${inRange(r)?'„Checkcheck“':ROUTINE}</div></div>
+  <div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):'<span class="mute" style="font-size:22px">Zahl, dann OK (geworfen) oder Rest</span>'}</div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="k" data-v="${n}">${n}</button>`).join('')}</div>
+  <div class="pad pad4"><button class="k" data-a="kb">⌫</button><button class="k" data-a="k" data-v="0">0</button><button class="k rst" data-a="krest">Rest</button><button class="k ok" data-a="kok">OK</button></div>
+  <div class="quick">${[26,41,45,60,81,85,100,140].map(q=>`<button data-a="q" data-v="${q}">${q}</button>`).join('')}</div>
+  <div class="bar"><button data-a="bust" class="redb">Überworfen</button><button data-a="legv">Leg verloren (Bot hat gecheckt)</button></div>`}
+function showAbschluss(e){const x=e.bloecke.find(b=>b.typ==='x01'),s=x?legStand(x):null;
+  const t=`Gut eingespielt${s&&s.g>s.v?', das Match hast du gewonnen':''}. Im Wettkampf: ${ROUTINE} vor jeder Aufnahme, „Checkcheck“ vor dem Doppel. Viel Erfolg!`;
+  openSheet(`<h2>Bereit für den Wettkampf</h2><p style="font-size:19px">${esc(t)}</p><p class="mute">Nach dem Wettkampf kannst du hier eine kurze Wettkampf-Notiz anlegen.</p><div class="bar"><button class="pri" data-a="close">Fertig</button><button data-a="wk">Wettkampf-Notiz</button></div>`);
+  if(set.qShow)toast('Viel Erfolg!',true);speak(t)}
+function showWettkampf(e){const w=e.wettkampf||{};
+  openSheet(`<h2>Wettkampf-Notiz</h2><p class="mute">Wird mit Kontext „wettkampf“ gespeichert, damit der Koordinator Training und Wettkampf vergleichen kann.</p>
+  <label for="wk1">Ergebnis</label><input id="wk1" value="${esc(w.ergebnis||'')}" placeholder="z. B. Gruppe 2:1, Viertelfinale 1:3">
+  <label for="wk2" style="margin-top:8px">Average (falls bekannt)</label><input id="wk2" inputmode="decimal" value="${esc(w.average??'')}">
+  <p class="mute" style="margin:10px 0 4px">Gefühl</p><div class="dbl">${['Stark','Gut','Okay','Schwach'].map(x=>`<button data-a="wkg" data-v="${x}" class="${w.gefuehl===x?'on':''}">${x}</button>`).join('')}</div>
+  <label for="wk3" style="margin-top:8px">Auffälligkeiten</label><textarea id="wk3">${esc(w.notiz||'')}</textarea>
+  <div class="bar"><button class="pri" data-a="wksave">Speichern</button><button data-a="close">Abbrechen</button></div>`)}
+function einspAct(a,v){const e=cur&&store[cur],b=e&&e.bloecke&&e.bloecke[ui.blk];
+  switch(a){
+  case'esp':startEinspielen(+document.getElementById('fesp').value||40);return true;
+  case'chke':chkE(b,v==='1');return true;
+  case'legv':legVerloren(b);return true;
+  case'wk':showWettkampf(e);return true;
+  case'wkg':{ui.wkg=v;document.querySelectorAll('[data-a=wkg]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));return true}
+  case'wksave':{const $=id=>document.getElementById(id),av=$('wk2').value.replace(',','.');e.wettkampf={kontext:'wettkampf',ergebnis:$('wk1').value.trim(),average:av?+av:null,gefuehl:ui.wkg||(e.wettkampf||{}).gefuehl||null,notiz:$('wk3').value.trim(),t:Date.now()};ui.wkg=null;touch(e);closeSheet();render();ack('Wettkampf-Notiz gespeichert');return true}
   }return false}
 
 window.__tz={heard,command,norm,deNum,adParse,adDart,legStats,state:()=>({store,cur,ui})};
