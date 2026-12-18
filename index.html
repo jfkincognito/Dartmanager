@@ -466,6 +466,15 @@ function norm(t){t=t.toLowerCase().replace(/[.,!?;:"]/g,' ').replace(/-/g,' ');
   t=' '+t.replace(/\b(bull'?s ?eye|bullseye|bulls)\b/g,'bull')+' ';
   t=t.replace(/\b(d|doppel|double|doppelt)\s?(\d+)\b/g,'doppel $2').replace(/\b(t|triple|tripel|dreifach)\s?(\d+)\b/g,'triple $2').replace(/\b(s|single|einfach|einfache)\s?(\d+)\b/g,'single $2');
   return t.trim().replace(/\s+/g,' ')}
+/* Spracherkennung auf dem Gerät (Chrome/Edge, processLocally) */
+const LOK={state:null};
+function lokPruefen(){try{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||!SR.available||ART){LOK.state='nein';return}
+  SR.available({langs:['de-DE'],processLocally:true}).then(st=>{LOK.state=st;if(ui.view==='start')renderStart()}).catch(()=>{LOK.state='nein'})}catch(e){LOK.state='nein'}}
+lokPruefen();
+function lokLaden(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||!SR.install)return nack('Dieser Browser kann die Offline-Sprache nicht laden.');
+  LOK.state='downloading';renderStart();
+  SR.install({langs:['de-DE'],processLocally:true}).then(ok=>{LOK.state=ok?'available':'unavailable';renderStart();ok?ack('Deutsch für die Offline-Spracherkennung geladen.'):nack('Laden hat nicht geklappt.')}).catch(()=>{LOK.state='unavailable';renderStart();nack('Laden hat nicht geklappt.')})}
+function lokText(){return{available:'auf diesem Gerät verfügbar (offline)',downloadable:'kann geladen werden',downloading:'wird geladen …',unavailable:'nicht verfügbar, die App nutzt die Online-Erkennung',nein:'nicht verfügbar, die App nutzt die Online-Erkennung'}[LOK.state]||'wird geprüft …'}
 function voiceSupport(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)&&!ART?'native':(dict?'dict':null)}
 function renderMic(){const b=document.getElementById('micBtn');if(!b)return;const s=voiceSupport();b.hidden=!s||ui.view!=='e';b.textContent=V.on?'Sprache an':'Sprache aus';b.className=V.on?'mic on':'mic'}
 let wakeLock=null;
@@ -473,9 +482,12 @@ async function keepAwake(on){try{if(on&&navigator.wakeLock)wakeLock=await naviga
 function voiceStart(){
   const s=voiceSupport();if(!s)return nack('Spracheingabe geht in diesem Browser nicht.');
   V.on=true;V.kind=s;
-  if(s==='native'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const r=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=false;r.maxAlternatives=3;
+  if(s==='native'){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const r=new SR();r.lang='de-DE';r.continuous=true;r.interimResults=false;r.maxAlternatives=3;V.lokal=false;
+    if(set.lokal!==false&&LOK.state==='available'&&'processLocally' in r){try{r.processLocally=true;V.lokal=true}catch(e){}}
     r.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++)if(ev.results[i].isFinal){const alts=[...ev.results[i]].map(x=>x.transcript);heard(alts)}};
-    r.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){V.on=false;renderMic();nack('Mikrofon nicht erlaubt.')}};
+    r.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){V.on=false;renderMic();nack('Mikrofon nicht erlaubt.')}
+      else if(V.lokal&&(ev.error==='language-not-supported'||ev.error==='processing-error')){try{r.processLocally=false}catch(e){}V.lokal=false;toast('Offline-Sprache nicht bereit, nutze Online-Erkennung',false)}
+      else if(!V.lokal&&ev.error==='network'){toast('Kein Internet für die Spracherkennung',false)}};
     r.onend=()=>{if(V.on)setTimeout(()=>{try{r.start()}catch(e){}},250)};
     V.rec=r;try{r.start()}catch(e){}}
   else{dict.onFinal(({text})=>heard([text]));dict.onState(({state})=>{if(state==='idle'&&V.on){V.on=false;renderMic()}});dict.start().catch(()=>{V.on=false;renderMic()})}
@@ -1107,6 +1119,7 @@ function renderStart(){
   <select id="fda">${[0,170,100,60,40].map(v=>`<option ${set.dartAb==v?'selected':''} value="${v}">${v?'≤ '+v:'nie (Score ist Standard)'}</option>`).join('')}</select>
   <h3>Sprache</h3>
   ${voiceSupport()?'':`<p class="mute">In diesem Browser gibt es keine Spracheingabe. ${ART?'In der eigenständigen Handy-App (Chrome) funktioniert sie.':'Chrome verwenden.'}</p>`}
+  ${!ART&&voiceSupport()?`<p class="mute" style="margin:0 0 6px">Spracherkennung auf dem Gerät: <b>${esc(lokText())}</b></p>${LOK.state==='downloadable'?'<button class="small" data-a="lokladen">Deutsch für offline laden</button>':''}${LOK.state==='available'?chk('flok',set.lokal!==false,'Nur auf dem Gerät erkennen (offline, nichts geht ins Internet)'):''}`:''}
   ${chk('fw',set.wake,'Aktivierungswort verwenden')}
   <label for="fww" style="margin-top:8px">Aktivierungswort</label><input id="fww" value="${esc(set.wakeWord)}">
   <p class="mute" style="margin-top:8px">Quittung</p>
@@ -1120,7 +1133,7 @@ function renderStart(){
   document.getElementById('fd').onchange=upd;document.getElementById('fv').onchange=upd;
   const bind=(id,k,f)=>document.getElementById(id).onchange=ev=>{set[k]=f(ev.target);saveSet()};
   bind('fda','dartAb',t=>+t.value);bind('fw','wake',t=>t.checked);bind('fww','wakeWord',t=>t.value.trim()||'Zähler');
-  bind('fqs','qSpeak',t=>t.checked);bind('fqb','qBeep',t=>t.checked);bind('fqa','qShow',t=>t.checked);bind('fad','adUrl',t=>t.value.trim());
+  if(document.getElementById('flok'))bind('flok','lokal',t=>t.checked);bind('fqs','qSpeak',t=>t.checked);bind('fqb','qBeep',t=>t.checked);bind('fqa','qShow',t=>t.checked);bind('fad','adUrl',t=>t.value.trim());
   upd()}
 function paramSel(s,i){
   if(s.typ==='check')return `<select data-pi="${i}" data-pk="anzahl" aria-label="Anzahl Reste">${[5,10,15].map(v=>`<option value="${v}" ${s.cfg.anzahl==v?'selected':''}>${v} Reste</option>`).join('')}</select>`;
@@ -1137,6 +1150,7 @@ function renderPlaner(){const P=ui.plan,f=ui.neu;document.getElementById('ttl').
   document.querySelectorAll('[data-pi]').forEach(el=>el.onchange=()=>{const s=ui.plan.bl[+el.dataset.pi];s.cfg=Object.assign({},s.cfg,{[el.dataset.pk]:+el.value});ui.plan.quelle=ui.plan.quelle.replace(/( \(angepasst\))?$/,' (angepasst)')})}
 function planAct(a,v){const P=ui.plan;const mod=()=>{if(!/angepasst|eigener/.test(P.quelle))P.quelle+=' (angepasst)';if(P.variante!=='eigen'&&!/^Trainer/.test(P.quelle)){}};
   switch(a){
+  case'lokladen':lokLaden();return true;
   case'planer':ui.neu=readStart();ui.plan=planFrom(ui.neu.v,ui.neu.d);ui.view='planer';render();return true;
   case'pmv':{const [i,dlt]=v.split(':').map(Number),j=i+dlt;[P.bl[i],P.bl[j]]=[P.bl[j],P.bl[i]];mod();render();return true}
   case'prm':P.bl.splice(+v,1);mod();render();return true;
