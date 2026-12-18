@@ -10,9 +10,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P61F5z4l9aKAh1X2YLjv/l+DHQ4WmAUYXweGqjxS6Ic='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
+@font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+
 :root{color-scheme:light dark;--bg:light-dark(#f5f2ea,#0f1110);--card:light-dark(#fff,#1a1d1b);--ink:light-dark(#141414,#f0eadc);--mute:light-dark(#5f5b52,#a29d90);--line:light-dark(#dcd5c4,#2d322f);--key:light-dark(#ece6d8,#262a27);--red:#d3292f;--grn:#16834a;--band:#141414;--cream:#efe6cf}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -469,12 +476,12 @@ function norm(t){t=t.toLowerCase().replace(/[.,!?;:"]/g,' ').replace(/-/g,' ');
 /* Spracherkennung auf dem Gerät (Chrome/Edge, processLocally) */
 const LOK={state:null};
 function lokPruefen(){try{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||!SR.available||ART){LOK.state='nein';return}
-  SR.available({langs:['de-DE'],processLocally:true}).then(st=>{LOK.state=st;if(ui.view==='start')renderStart()}).catch(()=>{LOK.state='nein'})}catch(e){LOK.state='nein'}}
-lokPruefen();
+  SR.available({langs:['de-DE'],processLocally:true}).then(st=>{LOK.state=st;try{localStorage.setItem('dz.lok',st)}catch(e){}if(ui.view==='start')renderStart()}).catch(()=>{LOK.state='nein'})}catch(e){LOK.state='nein'}}
+try{const x=localStorage.getItem('dz.lok');if(x)LOK.state=x}catch(e){}
 function lokLaden(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||!SR.install)return nack('Dieser Browser kann die Offline-Sprache nicht laden.');
   LOK.state='downloading';renderStart();
-  SR.install({langs:['de-DE'],processLocally:true}).then(ok=>{LOK.state=ok?'available':'unavailable';renderStart();ok?ack('Deutsch für die Offline-Spracherkennung geladen.'):nack('Laden hat nicht geklappt.')}).catch(()=>{LOK.state='unavailable';renderStart();nack('Laden hat nicht geklappt.')})}
-function lokText(){return{available:'auf diesem Gerät verfügbar (offline)',downloadable:'kann geladen werden',downloading:'wird geladen …',unavailable:'nicht verfügbar, die App nutzt die Online-Erkennung',nein:'nicht verfügbar, die App nutzt die Online-Erkennung'}[LOK.state]||'wird geprüft …'}
+  SR.install({langs:['de-DE'],processLocally:true}).then(ok=>{LOK.state=ok?'available':'unavailable';try{localStorage.setItem('dz.lok',LOK.state)}catch(e){}renderStart();ok?ack('Deutsch für die Offline-Spracherkennung geladen.'):nack('Laden hat nicht geklappt.')}).catch(()=>{LOK.state='unavailable';renderStart();nack('Laden hat nicht geklappt.')})}
+function lokText(){if(LOK.state==null)return'noch nicht geprüft';return{available:'auf diesem Gerät verfügbar (offline)',downloadable:'kann geladen werden',downloading:'wird geladen …',unavailable:'nicht verfügbar, die App nutzt die Online-Erkennung',nein:'nicht verfügbar, die App nutzt die Online-Erkennung'}[LOK.state]||'wird geprüft …'}
 function voiceSupport(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)&&!ART?'native':(dict?'dict':null)}
 function renderMic(){const b=document.getElementById('micBtn');if(!b)return;const s=voiceSupport();b.hidden=!s||ui.view!=='e';b.textContent=V.on?'Sprache an':'Sprache aus';b.className=V.on?'mic on':'mic'}
 let wakeLock=null;
@@ -491,7 +498,7 @@ function voiceStart(){
     r.onend=()=>{if(V.on)setTimeout(()=>{try{r.start()}catch(e){}},250)};
     V.rec=r;try{r.start()}catch(e){}}
   else{dict.onFinal(({text})=>heard([text]));dict.onState(({state})=>{if(state==='idle'&&V.on){V.on=false;renderMic()}});dict.start().catch(()=>{V.on=false;renderMic()})}
-  keepAwake(true);renderMic();
+  keepAwake(true);renderMic();if(LOK.state==null)setTimeout(lokPruefen,3000);
   ack(set.wake?'Sprache an. Mit „'+set.wakeWord+'“ beginnen.':'Sprache an.')}
 function voiceStop(){V.on=false;try{V.rec&&V.rec.stop()}catch(e){}V.rec=null;if(V.kind==='dict'&&dict)dict.stop().catch(()=>{});keepAwake(false);renderMic();toast('Sprache aus',true)}
 function heard(alts){
@@ -567,7 +574,7 @@ function command(t){
 function dartIn(b,f,z,ex){if(b.typ==='x01')x01Dart(b,f,z,ex);else if(b.typ==='check'){ui.chkMode='dart';chkDart(b,f,z,ex)}}
 
 /* ===== Autodarts ===== */
-const AD={on:false,t:null,seen:0,status:'',err:'',buf:[]};
+const AD={on:false,test:false,t:null,seen:0,status:'',err:'',buf:[],raw:[],keys:''};
 function adBase(){return (set.adUrl||(location.port==='3181'?location.origin+'/ad':'http://127.0.0.1:3180')).replace(/\/$/,'')}
 function adParse(st){const th=Array.isArray(st&&st.throws)?st.throws:[];return th.map(t=>{const s=t.segment||{};
   const num=s.number??t.segmentNumber,mul=s.multiplier??t.multiplier,name=s.name??t.segmentName,bed=s.bed??t.bed;
@@ -576,14 +583,18 @@ function adDart(o){let f,z;
   if(!o.mul||!o.num||/outside|miss/i.test(o.bed||'')){f='M';z=0}
   else{z=(o.num===25||o.num===50)?25:o.num;f=o.mul===3?'T':o.mul===2?'D':'S';if(o.num===50){f='D'}}
   return{f,z,ex:{src:'ad',x:o.x,y:o.y,feld:o.name||null}}}
-async function adPoll(){if(!AD.on)return;
-  try{const r=await fetch(adBase()+'/api/state',{cache:'no-store'});const st=await r.json();AD.err='';
-    const list=adParse(st);AD.status=st.status||st.state||'';
+async function adPoll(){if(!AD.on&&!AD.test)return;
+  try{const r=await fetch(adBase()+'/api/state',{cache:'no-store',credentials:'omit'});if(!r.ok)throw new Error(r.status);const st=await r.json();AD.err='';
+    const list=adParse(st);AD.status=String(st.status||st.state||'').slice(0,40);AD.raw=list.slice(-6);AD.keys=st.throws&&st.throws[0]?Object.keys(st.throws[0]).join(', ').slice(0,200):'';AD.anz=list.length;
+    if(!AD.on){AD.seen=list.length;adTestRender();AD.t=setTimeout(adPoll,400);return}
     if(list.length<AD.seen)AD.seen=0;
     for(let i=AD.seen;i<list.length;i++)adFeed(adDart(list[i]));
     AD.seen=list.length;if(/takeout/i.test(AD.status))adTakeout();
   }catch(e){AD.err='keine Verbindung'}
-  renderAd();AD.t=setTimeout(adPoll,400)}
+  renderAd();adTestRender();AD.t=setTimeout(adPoll,400)}
+function adTestRender(){const el=document.getElementById('adtest');if(!el)return;
+  el.innerHTML=`<p><b>${AD.err?'Keine Verbindung zu '+esc(adBase()):'Verbunden'}</b>${AD.status?' · Status: '+esc(AD.status):''}${AD.anz!=null&&!AD.err?' · Würfe in dieser Aufnahme: '+AD.anz:''}</p>${AD.keys?`<p class="mute">Datenfelder: ${esc(AD.keys)}</p>`:''}
+  <table><thead><tr><th>Feld</th><th>x</th><th>y</th><th>Abstand</th><th>Winkel</th></tr></thead><tbody>${AD.raw.map(o=>{const ok=o.x!=null&&o.y!=null,r=ok?Math.hypot(o.x,o.y):null,w=ok?(Math.atan2(o.y,o.x)*180/Math.PI+360)%360:null;return `<tr><td>${esc(o.name||((o.mul||0)+'×'+(o.num||0)))}</td><td>${ok?esc(o.x.toFixed(3)):'–'}</td><td>${ok?esc(o.y.toFixed(3)):'–'}</td><td>${r!=null?r.toFixed(3):'–'}</td><td>${w!=null?Math.round(w)+'°':'–'}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">Noch keine Würfe. Wirf einen Dart.</td></tr>'}</tbody></table>`}
 function adFeed(d){if(ui.view==='spiel'){gDart(d.f,d.z);return}if(ui.view!=='e')return;const b=B();
   if(b.typ==='x01'||b.typ==='check')dartIn(b,d.f,d.z,d.ex);
   else if(b.typ==='bob'||b.typ==='tech'){AD.buf.push(d);if(AD.buf.length===3)adTakeout()}}
@@ -591,7 +602,7 @@ function adTakeout(){if(!AD.buf.length||ui.view!=='e')return;const b=B(),buf=AD.
   if(b.typ==='bob'){const i=b.data.h.length,z=i<20?i+1:25;const hits=buf.filter(d=>d.f==='D'&&d.z===z).length;bobHit(b,hits,buf.map(d=>Object.assign({f:d.f,z:d.z},d.ex)))}
   if(b.typ==='tech')techAuf(b,buf.map(d=>Object.assign({f:d.f,z:d.z,v:dv(d.f,d.z)},d.ex)))}
 function adToggle(){AD.on=!AD.on;clearTimeout(AD.t);AD.seen=0;AD.buf=[];if(AD.on){AD.first=true;fetch(adBase()+'/api/state',{cache:'no-store'}).then(r=>r.json()).then(st=>{AD.seen=adParse(st).length;adPoll()}).catch(()=>{AD.err='keine Verbindung';adPoll()})}renderAd();render()}
-function renderAd(){const el=document.getElementById('adBtn');if(!el)return;el.hidden=ui.view!=='e';el.textContent='Autodarts '+(AD.on?(AD.err?'✗':'●'):'aus');el.className=AD.on?(AD.err?'ad bad':'ad on'):'ad';el.title=AD.on?(AD.err||AD.status||'verbunden'):'nicht verbunden'}
+function renderAd(){const el=document.getElementById('adBtn');if(!el)return;el.hidden=!['e','spiel'].includes(ui.view);el.textContent='Autodarts '+(AD.on?(AD.err?'✗':'●'):'aus');el.className=AD.on?(AD.err?'ad bad':'ad on'):'ad';el.title=AD.on?(AD.err||AD.status||'verbunden'):'nicht verbunden'}
 
 /* ===== Render ===== */
 function render(){
@@ -735,6 +746,7 @@ const HILFE=`<h2>Sprechformen</h2><p class="mute">Mit Aktivierungswort davor, z.
 
 /* ===== Aktionen ===== */
 function act(a,v,el){
+  if(a&&a.startsWith('sy')){syAct(a);return}
   if(gAct(a,v)||planAct(a,v)||rfAct(a,v)||einspAct(a,v))return;
   const e=cur&&store[cur],b=e&&e.bloecke&&e.bloecke[ui.blk];
   switch(a){
@@ -751,7 +763,7 @@ function act(a,v,el){
   case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
   case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
     const nb=mkBlock(s);nb.start=Date.now();e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';ui.warn='';closeSheet();touch(e);render();break}
-  case'close':closeSheet();break;
+  case'close':closeSheet();if(AD.test){AD.test=false;if(!AD.on)clearTimeout(AD.t)}break;
   case'undo':doUndo();break;
   case'k':if(ui.inp.length<3)ui.inp=(ui.inp+v).replace(/^0+(?=\d)/,'');ui.msg='';render();break;
   case'kb':ui.inp=ui.inp.slice(0,-1);render();break;
@@ -776,12 +788,14 @@ function act(a,v,el){
   case'bob':bobHit(b,+v);break;
   case'tw':techAuf(b);break;
   case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
-  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}if(V.on)voiceStop();render();if(e.kontext==='einspielen')showAbschluss(e);else if(!e.reflexion)showReflexion(e);else showExport(e);break;
+  case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}if(V.on)voiceStop();render();syNachNutzung();if(e.kontext==='einspielen')showAbschluss(e);else if(!e.reflexion)showReflexion(e);else showExport(e);break;
   case'refl':showReflexion(e);break;
   case'exp':showExport(store[v]);break;
   case'xfile':exportFile();break;
   case'mic':V.on?voiceStop():voiceStart();break;
   case'ad':adToggle();break;
+  case'adtest':AD.test=true;clearTimeout(AD.t);openSheet(`<h2>Autodarts testen</h2><p class="mute">Zum Einmessen der Trefferpositionen: Wirf nacheinander einen Dart ins <b>Bull</b>, in die <b>D20</b> (oben), in die <b>D6</b> (rechts) und in die <b>D3</b> (unten) und mach ein Bildschirmfoto dieser Tabelle. Damit rechne ich die Positionen in Millimeter um.</p><div id="adtest"></div><div class="bar"><button class="pri" data-a="adtestend">Fertig</button></div>`);adTestRender();adPoll();break;
+  case'adtestend':AD.test=false;closeSheet();if(!AD.on)clearTimeout(AD.t);break;
   case'sprachhilfe':openSheet(HILFE);break;
   case'imp':openSheet(`<h2>Importieren</h2><p class="mute">Exportdatei des Dartmanagers wählen oder ihren Inhalt einfügen. Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.</p>
     <label for="if">Datei</label><input id="if" type="file" accept=".json,application/json,text/plain">
@@ -812,7 +826,7 @@ if(!spieler.length)spieler=[{id:'p-ich',name:'Ich',haupt:true,t:Date.now()}];
 const saveSp=()=>{try{localStorage.setItem(LSP,JSON.stringify(spieler))}catch(e){}};
 const saveG=()=>{try{localStorage.setItem(LSG,JSON.stringify(spiele))}catch(e){}};
 const saveV=()=>{try{localStorage.setItem(LSV,JSON.stringify(vorlagen))}catch(e){}};
-const pName=id=>(spieler.find(p=>p.id===id)||{name:'gelöscht'}).name;
+const pName=id=>{const p=spieler.find(p=>p.id===id);if(p)return p.name;return /^gast-\d+$/.test(id)?'Gegner '+id.slice(5):'gelöscht'};
 const HAUPT=()=>(spieler.find(p=>p.haupt)||spieler[0]).id;
 
 const GAMES={
@@ -947,7 +961,7 @@ function gNew(typ,opts,ps){const id='g'+today().replace(/-/g,'')+'-'+rid();
   if(typ==='killer'){const pool=Array.from({length:20},(_,i)=>i+1);g.nummern=ps.map(()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0])}
   spiele[id]=g;ui.gid=id;ui.view='spiel';ui.gundo=[];ui.inp='';ui.gmul='S';ui.gdart=false;ui.msg='';gTouch(g);render()}
 function gEndTurn(){const g=G(),s=gState(Object.assign({},g,{offen:[]}));g.turns.push({p:s.cur,d:g.offen,t:Date.now()});g.offen=[];gAfter(g)}
-function gAfter(g){const s=gState(g);if(s.over&&!g.frage){g.ende=g.ende||Date.now();ui.msg=''}gTouch(g);render();
+function gAfter(g){const s=gState(g);if(s.over&&!g.frage){g.ende=g.ende||Date.now();ui.msg='';syNachNutzung()}gTouch(g);render();
   if(s.over&&!g.frage)ack(s.win>=0&&s.win!=null?pName(g.ps[s.win])+' gewinnt!':'Unentschieden!','Spiel vorbei');
   else if(!g.frage){const n=gState(g);ack(pName(g.ps[n.cur])+(n.tgt?', '+n.tgt:'')+(g.typ==='x01'?', Rest '+n.rows[n.cur].big:''),pName(g.ps[n.cur]),true)}}
 function gDart(f,z){const g=G();if(!g)return;let s=gState(g);if(s.over||g.frage)return;if(z===25&&f==='T')return nack('Triple-Bull gibt es nicht.');
@@ -1057,7 +1071,7 @@ function gAct(a,v){const g=G();
   case'gstart':{const typ=ui.gtyp||'x01';gNew(typ,Object.assign({},ui.gopt[typ]),ui.gps.slice());return true}
   case'gopen':ui.gid=v;ui.view='spiel';ui.gundo=[];ui.inp='';ui.msg='';render();return true;
   case'gdel':openSheet(`<h2>Spiel löschen?</h2><p>Das Spiel wird von diesem Gerät gelöscht${spiele[v]&&spiele[v].zaehlt?' und aus der Trainingsstatistik entfernt':''}.</p><div class="bar"><button class="redb" data-a="gdelgo" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true;
-  case'gdelgo':{const z=spiele[v]&&spiele[v].zaehlt;delete spiele[v];saveG();if(z&&db){pendingG.add(v);flushG()}closeSheet();render();return true}
+  case'gdelgo':{const z=spiele[v]&&spiele[v].zaehlt;if(SY.synced['spiele/'+v+'.json']){SY.delG.push(v);saveSy()}delete spiele[v];saveG();syNachNutzung();if(z&&db){pendingG.add(v);flushG()}closeSheet();render();return true}
   case'gk':if(ui.inp.length<3)ui.inp=(ui.inp+v).replace(/^0+(?=\d)/,'');render();return true;
   case'gkb':ui.inp=ui.inp.slice(0,-1);render();return true;
   case'gok':if(!ui.inp){nack('Erst eine Zahl tippen.');return true}{const val=+ui.inp;ui.inp='';gScore(v,val)}return true;
@@ -1070,19 +1084,20 @@ function gAct(a,v){const g=G();
   case'gnext':{const s=gState(g);if(s.over)return true;gSnap();gEndTurn();return true}
   case'gfr':{const [k,x]=v.split(':');gFrage(k,x);return true}
   case'gundo':gUndo();return true;
-  case'gzaehlt':g.zaehlt=v==='1';pendingG.add(g.id);gTouch(g);if(db){clearTimeout(wtg);flushG()}render();ack(g.zaehlt?'Zählt fürs Training.':'Bleibt privat.');return true;
+  case'gzaehlt':g.zaehlt=v==='1';syNachNutzung();pendingG.add(g.id);gTouch(g);if(db){clearTimeout(wtg);flushG()}render();ack(g.zaehlt?'Zählt fürs Training.':'Bleibt privat.');return true;
   case'grevanche':gNew(g.typ,Object.assign({},g.opts),g.ps.slice(1).concat(g.ps.slice(0,1)));return true;
   }return false}
 
 const delOK=e=>!!e&&!e.geloescht&&Date.now()-(e.start||0)<24*3600*1000;
-function planChoices(){const L=Object.keys(VAR).map(k=>({v:'t:'+k,t:'Trainer-Vorschlag: '+VAR[k]}));vorlagen.forEach(x=>L.push({v:'v:'+x.id,t:'Vorlage: '+x.name}));L.push({v:'leer',t:'Leer, selbst zusammenstellen'});return L}
+function planChoices(){const L=[];if(SY.trainer&&SY.trainer.bl.length)L.push({v:'tr',t:'Plan des Trainers: '+SY.trainer.titel});Object.keys(VAR).forEach(k=>L.push({v:'t:'+k,t:'Trainer-Vorschlag: '+VAR[k]}));vorlagen.forEach(x=>L.push({v:'v:'+x.id,t:'Vorlage: '+x.name}));L.push({v:'leer',t:'Leer, selbst zusammenstellen'});return L}
 function planFrom(v,d){const p=phaseFor(d);
   if(v.startsWith('t:'))return{quelle:'Trainer-Vorschlag ('+VAR[v.slice(2)]+')',variante:v.slice(2),bl:plan(v.slice(2),p.n)};
+  if(v==='tr'&&SY.trainer)return{quelle:'Plan des Trainers „'+SY.trainer.titel+'“',variante:'trainer',bl:JSON.parse(JSON.stringify(SY.trainer.bl))};
   if(v.startsWith('v:')){const x=vorlagen.find(x=>x.id===v.slice(2));if(x)return{quelle:'Vorlage „'+x.name+'“',variante:'eigen',bl:JSON.parse(JSON.stringify(x.bl))}}
   return{quelle:'eigener Plan',variante:'eigen',bl:[]}}
 const ADDS=[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]];
 const specFor=v=>v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
-const VARN=Object.assign({eigen:'eigener Plan'},VAR);
+const VARN=Object.assign({eigen:'eigener Plan',trainer:'Plan des Trainers',einspielen:'Einspielen'},VAR);
 function readStart(){if(ui.view==='planer'&&ui.neu)return ui.neu;const $=id=>document.getElementById(id);
   return{d:$('fd').value||today(),nr:+$('fn').value||nextNr(),v:$('fv').value,schlaf:$('fs').value,ermuedung:$('fe').value===''?null:+$('fe').value,koffein:$('fk').checked}}
 function startEinheit(){const f=readStart(),pl=ui.view==='planer'&&ui.plan?ui.plan:planFrom(f.v,f.d);
@@ -1100,8 +1115,9 @@ function renderStart(){
   app.innerHTML=nav()+`<section class="card"><h2>Neue Einheit</h2>
   <div class="row"><div><label for="fd">Datum</label><input id="fd" type="date" value="${d}"></div>
   <div><label for="fn">Einheit-Nr.</label><input id="fn" type="number" inputmode="numeric" value="${nextNr()}"></div></div>
-  <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||'t:voll')?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
+  <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
   <p class="mute" id="fb" style="margin:8px 0 0"></p>
+  ${SY.trainer&&SY.trainer.hinweise.length?`<div class="frage" style="border-color:var(--grn)"><b>Hinweise des Trainers</b><ul style="margin:6px 0 0;padding-left:20px">${SY.trainer.hinweise.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>${SY.trainer.schluesselwort?`<p class="mute" style="margin:6px 0 0">Schlüsselwort: <b>${esc(SY.trainer.schluesselwort)}</b></p>`:''}</div>`:''}
   <h3>Zustand vor der Einheit</h3>
   <div class="row"><div><label for="fs">Schlaf letzte Nacht</label><select id="fs"><option value="">–</option>${['unter 5 h','5 h','6 h','7 h','8 h','9 h und mehr'].map(x=>`<option>${x}</option>`).join('')}</select></div>
   <div><label for="fe">Ermüdung (0 frisch – 10 erschöpft)</label><select id="fe"><option value="">–</option>${Array.from({length:11},(_,i)=>`<option value="${i}">${i}</option>`).join('')}</select></div></div>
@@ -1114,19 +1130,20 @@ function renderStart(){
   <p class="mute" style="margin:0">${ART?'Datei aus der Handy-App hier importieren. Danach liegen die Einheiten im Projekt beim Koordinator.':'Nach dem Training alle Einheiten als Datei exportieren und in der Claude-Version importieren. So bekommt der Koordinator die Daten.'}</p>
   ${!ART&&chg?`<p class="msg">${chg} ${chg===1?'Einheit':'Einheiten'} seit dem letzten Export geändert.</p>`:''}
   <div class="bar"><button class="pri" data-a="xfile">Alle exportieren</button><button data-a="imp">Importieren</button></div></section>
+  ${syKarte()}
   <section class="card"><h2>Einstellungen</h2>
   <label for="fda">Im 501 automatisch auf Dart für Dart wechseln ab Rest</label>
   <select id="fda">${[0,170,100,60,40].map(v=>`<option ${set.dartAb==v?'selected':''} value="${v}">${v?'≤ '+v:'nie (Score ist Standard)'}</option>`).join('')}</select>
   <h3>Sprache</h3>
   ${voiceSupport()?'':`<p class="mute">In diesem Browser gibt es keine Spracheingabe. ${ART?'In der eigenständigen Handy-App (Chrome) funktioniert sie.':'Chrome verwenden.'}</p>`}
-  ${!ART&&voiceSupport()?`<p class="mute" style="margin:0 0 6px">Spracherkennung auf dem Gerät: <b>${esc(lokText())}</b></p>${LOK.state==='downloadable'?'<button class="small" data-a="lokladen">Deutsch für offline laden</button>':''}${LOK.state==='available'?chk('flok',set.lokal!==false,'Nur auf dem Gerät erkennen (offline, nichts geht ins Internet)'):''}`:''}
+  ${!ART&&voiceSupport()?`<p class="mute" style="margin:0 0 6px">Spracherkennung auf dem Gerät: <b>${esc(lokText())}</b></p>${LOK.state==null?'<button class="small" data-a="lokpruef">Offline-Sprache prüfen</button>':''}${LOK.state==='downloadable'?'<button class="small" data-a="lokladen">Deutsch für offline laden</button>':''}${LOK.state==='available'?chk('flok',set.lokal!==false,'Nur auf dem Gerät erkennen (offline, nichts geht ins Internet)'):''}`:''}
   ${chk('fw',set.wake,'Aktivierungswort verwenden')}
   <label for="fww" style="margin-top:8px">Aktivierungswort</label><input id="fww" value="${esc(set.wakeWord)}">
   <p class="mute" style="margin-top:8px">Quittung</p>
   ${chk('fqs',set.qSpeak,'laut sagen (z. B. „notiert, Rest 320“)')}${chk('fqb',set.qBeep,'Ton')}${chk('fqa',set.qShow,'groß anzeigen')}
   <h3>Autodarts</h3>
   <label for="fad">Adresse des Board-Managers</label><input id="fad" placeholder="${esc(adBase())}" value="${esc(set.adUrl)}">
-  <p class="mute">Leer lassen für ${esc(adBase())}. Verbinden über die Taste „Autodarts“ oben.</p>
+  <p class="mute">Leer lassen für ${esc(adBase())}. Verbinden im Training oder Spiel über die Taste „Autodarts“ oben.</p><button class="small" data-a="adtest">Autodarts testen und einmessen</button>
   <button data-a="sprachhilfe" class="small">Sprechformen anzeigen</button></section>`;
   const upd=()=>{const v=document.getElementById('fd').value||d,p=phaseFor(v),pv=document.getElementById('fv').value;ui.sd=v;ui.sv=pv;
     document.getElementById('fp').textContent=p.name;const bl=planFrom(pv,v).bl;document.getElementById('fb').textContent=bl.length?'Blöcke: '+bl.map(s=>bt(mkBlock(s))).join(' → '):'Noch keine Blöcke: „Plan anpassen“ tippen.'};
@@ -1134,7 +1151,7 @@ function renderStart(){
   const bind=(id,k,f)=>document.getElementById(id).onchange=ev=>{set[k]=f(ev.target);saveSet()};
   bind('fda','dartAb',t=>+t.value);bind('fw','wake',t=>t.checked);bind('fww','wakeWord',t=>t.value.trim()||'Zähler');
   if(document.getElementById('flok'))bind('flok','lokal',t=>t.checked);bind('fqs','qSpeak',t=>t.checked);bind('fqb','qBeep',t=>t.checked);bind('fqa','qShow',t=>t.checked);bind('fad','adUrl',t=>t.value.trim());
-  upd()}
+  syBind();upd()}
 function paramSel(s,i){
   if(s.typ==='check')return `<select data-pi="${i}" data-pk="anzahl" aria-label="Anzahl Reste">${[5,10,15].map(v=>`<option value="${v}" ${s.cfg.anzahl==v?'selected':''}>${v} Reste</option>`).join('')}</select>`;
   if(s.typ==='tech')return `<select data-pi="${i}" data-pk="serien" aria-label="Serien">${[1,2,3,4].map(v=>`<option value="${v}" ${s.cfg.serien==v?'selected':''}>${v} ${v===1?'Serie':'Serien'}</option>`).join('')}</select>`;
@@ -1151,15 +1168,16 @@ function renderPlaner(){const P=ui.plan,f=ui.neu;document.getElementById('ttl').
 function planAct(a,v){const P=ui.plan;const mod=()=>{if(!/angepasst|eigener/.test(P.quelle))P.quelle+=' (angepasst)';if(P.variante!=='eigen'&&!/^Trainer/.test(P.quelle)){}};
   switch(a){
   case'lokladen':lokLaden();return true;
+  case'lokpruef':LOK.state='downloading';renderStart();lokPruefen();return true;
   case'planer':ui.neu=readStart();ui.plan=planFrom(ui.neu.v,ui.neu.d);ui.view='planer';render();return true;
   case'pmv':{const [i,dlt]=v.split(':').map(Number),j=i+dlt;[P.bl[i],P.bl[j]]=[P.bl[j],P.bl[i]];mod();render();return true}
   case'prm':P.bl.splice(+v,1);mod();render();return true;
   case'padd':P.bl.push(specFor(v));mod();render();return true;
   case'vsave':{const nm=(document.getElementById('vn').value||'').trim();if(!nm){nack('Erst einen Namen eingeben.');return true}if(!P.bl.length){nack('Der Plan ist leer.');return true}
-    const ex=vorlagen.find(x=>x.name===nm);if(ex)ex.bl=JSON.parse(JSON.stringify(P.bl));else vorlagen.push({id:rid(),name:nm,bl:JSON.parse(JSON.stringify(P.bl)),t:Date.now()});
+    const ex=vorlagen.find(x=>x.name===nm);if(ex){ex.bl=JSON.parse(JSON.stringify(P.bl));ex.t=Date.now()}else vorlagen.push({id:rid(),name:nm,bl:JSON.parse(JSON.stringify(P.bl)),t:Date.now()});
     saveV();P.quelle='Vorlage „'+nm+'“';render();ack('Vorlage „'+nm+'“ gespeichert');return true}
   case'vload':{const x=vorlagen.find(x=>x.id===v);if(x){ui.plan={quelle:'Vorlage „'+x.name+'“',variante:'eigen',bl:JSON.parse(JSON.stringify(x.bl))};render()}return true}
-  case'vdel':vorlagen=vorlagen.filter(x=>x.id!==v);saveV();render();return true;
+  case'vdel':vorlagen=vorlagen.filter(x=>x.id!==v);saveV();SY.vDel.push(v);SY.vAkt=Date.now();saveSy();render();return true;
   }return false}
 
 /* ===== Reflexion am Ende ===== */
@@ -1204,7 +1222,7 @@ function rfAct(a,v){const e=E();
   case'edel':{const x=store[v];if(!delOK(x)){nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>${x&&x.kontext==='einspielen'?'Einspielen':'Einheit '+esc(x?x.nr:'')} löschen?</h2><p>Sie wird auf diesem Gerät${db?' und im Projekt':''} gelöscht und erscheint in keinem Protokoll mehr.</p><div class="bar"><button class="redb" data-a="edel2" data-v="${esc(v)}">Löschen</button><button data-a="close">Abbrechen</button></div>`);return true}
   case'edel2':{const x=store[v];if(!delOK(x)){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}openSheet(`<h2>Wirklich endgültig löschen?</h2><p><b>${x&&x.kontext==='einspielen'?'Einspielen':'Einheit '+esc(x?x.nr:'')}${x&&x.datum?' vom '+esc(fmtD(x.datum)):''}</b>${x&&x.bloecke?(n=>' mit '+n+(n===1?' begonnenen Block':' begonnenen Blöcken'))(x.bloecke.filter(b=>b.start).length):''} wird gelöscht. Das lässt sich nicht rückgängig machen.</p><div class="bar"><button class="redb" data-a="edelgo" data-v="${esc(v)}">Ja, endgültig löschen</button><button class="pri" data-a="close">Nein, behalten</button></div>`);return true}
   case'edelgo':if(!delOK(store[v])){closeSheet();nack('Nur Einheiten der letzten 24 Stunden lassen sich löschen.');return true}store[v]={id:v,geloescht:true,akt:Date.now()};saveLocal();pending.add(v);if(db){clearTimeout(wt);wt=setTimeout(flush,300)}
-    if(cur===v){cur=null;ui.view='start';if(V.on)voiceStop()}closeSheet();render();ack('Einheit gelöscht');return true;
+    if(cur===v){cur=null;ui.view='start';if(V.on)voiceStop()}closeSheet();render();ack('Einheit gelöscht');syNachNutzung();return true;
   }return false}
 
 /* ===== Einspielen vor dem Wettkampf (Auftrag 5) ===== */
@@ -1271,6 +1289,139 @@ function einspAct(a,v){const e=cur&&store[cur],b=e&&e.bloecke&&e.bloecke[ui.blk]
   case'wkg':{ui.wkg=v;document.querySelectorAll('[data-a=wkg]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));return true}
   case'wksave':{const $=id=>document.getElementById(id),av=$('wk2').value.replace(',','.');e.wettkampf={kontext:'wettkampf',ergebnis:$('wk1').value.trim(),average:av?+av:null,gefuehl:ui.wkg||(e.wettkampf||{}).gefuehl||null,notiz:$('wk3').value.trim(),t:Date.now()};ui.wkg=null;touch(e);closeSheet();render();ack('Wettkampf-Notiz gespeichert');return true}
   }return false}
+
+/* ===== Datendrehscheibe: Synchronisierung über ein privates GitHub-Repository =====
+   Datenschutz:
+   - Nur private Repositories: die App prüft vor jedem Abgleich, dass das Repository privat ist, sonst kein Abgleich.
+   - Zugangsschlüssel (feingranularer Token, nur dieses Repository, nur „Contents“) liegt nur auf dem Gerät;
+     auf Wunsch mit PIN verschlüsselt (AES-GCM, Schlüssel per PBKDF2 aus der PIN). Die PIN wird nie gespeichert.
+   - Standard: Mitspieler werden vor dem Hochladen durch „Gegner 1, 2 …“ ersetzt; Spielerprofile bleiben auf dem Gerät.
+   - Verbindungen nur zu api.github.com (Content-Security-Policy der eigenständigen App). */
+const LSY='dz.sync.v1';
+const SY={cfg:{owner:'jfkincognito',repo:'Dartdaten',tok:null,enc:null,alle:false},token:null,shas:{},synced:{},last:0,state:'aus',err:'',busy:false,again:false,checked:false,trainer:null,delG:[],vAkt:0,vDel:[],timer:null};
+try{const x=JSON.parse(localStorage.getItem(LSY)||'{}');if(x.cfg)Object.assign(SY.cfg,x.cfg);['shas','synced','last','trainer','delG','vAkt','vDel'].forEach(k=>{if(x[k]!=null)SY[k]=x[k]})}catch(e){}
+if(SY.cfg.tok&&!SY.cfg.enc)SY.token=SY.cfg.tok;
+const saveSy=()=>{try{localStorage.setItem(LSY,JSON.stringify({cfg:SY.cfg,shas:SY.shas,synced:SY.synced,last:SY.last,trainer:SY.trainer,delG:SY.delG,vAkt:SY.vAkt,vDel:SY.vDel}))}catch(e){}};
+const syAktiv=()=>!ART&&!!(SY.cfg.tok||SY.cfg.enc);
+const syBereit=()=>syAktiv()&&!!SY.token;
+/* Verschlüsselung des Schlüssels mit PIN */
+const u8=b=>new Uint8Array(b),hex=b=>[...u8(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),unhex=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+async function pinKey(pin,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function tokSichern(tok,pin){if(!pin){SY.cfg.tok=tok;SY.cfg.enc=null;return}
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await pinKey(pin,salt);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(tok));SY.cfg.enc={salt:hex(salt),iv:hex(iv),ct:hex(ct)};SY.cfg.tok=null}
+async function tokEntsperren(pin){const e=SY.cfg.enc;const k=await pinKey(pin,unhex(e.salt));
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unhex(e.iv)},k,unhex(e.ct));return new TextDecoder().decode(pt)}
+/* GitHub-Zugriff */
+const b64e=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const okName=s=>/^[A-Za-z0-9_.-]{1,100}$/.test(s);
+async function gh(method,path,body,keep){
+  if(!okName(SY.cfg.owner)||!okName(SY.cfg.repo))throw Object.assign(new Error('Ungültiger Name für Konto oder Repository.'),{status:0});
+  const r=await fetch('https://api.github.com/repos/'+SY.cfg.owner+'/'+SY.cfg.repo+path,{method,cache:'no-store',keepalive:!!keep,referrerPolicy:'no-referrer',credentials:'omit',
+    headers:Object.assign({'Authorization':'Bearer '+SY.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
+  if(r.status===404&&method==='GET')return null;
+  if(!r.ok){const e=new Error({401:'Zugangsschlüssel ungültig oder abgelaufen.',403:'Kein Zugriff (Rechte des Schlüssels prüfen).',404:'Repository nicht gefunden.',409:'Repository ist noch leer.',422:'GitHub hat die Änderung abgelehnt.'}[r.status]||('GitHub antwortet mit Fehler '+r.status+'.'));e.status=r.status;throw e}
+  return r.status===204?null:r.json()}
+/* Was hochgeladen wird */
+function spielFuerSync(g){if(SY.cfg.alle)return g;const h=HAUPT();let n=0;const map={};
+  const ps=g.ps.map(id=>id===h?id:(map[id]=map[id]||('gast-'+(++n))));
+  return Object.assign({},g,{ps,pseudonym:true})}
+const syncSpiel=g=>SY.cfg.alle||g.zaehlt===true;
+function vorlagenAkt(){return Math.max(SY.vAkt||0,...vorlagen.map(v=>v.t||0),0)}
+/* Eingang von anderen Geräten */
+function eingang(path,obj){SY.neu=true;
+  let m=path.match(/^einheiten\/([A-Za-z0-9_.~:@+-]+)\.json$/);
+  if(m){if(!obj||obj.id!==m[1])return;const l=store[obj.id];
+    if(obj.geloescht){if(!l||(obj.akt||0)>(l.akt||0)){store[obj.id]={id:obj.id,geloescht:true,akt:obj.akt||Date.now()};if(cur===obj.id){cur=null;ui.view='start'}}}
+    else if(Array.isArray(obj.bloecke)&&obj.datum&&(!l||(obj.akt||0)>(l.akt||0))){obj.bloecke=obj.bloecke.filter(b=>b&&TYPES.includes(b.typ)&&b.data);if(cur===obj.id&&ui.view==='e'&&l&&!l.ende)return;store[obj.id]=obj;pending.add(obj.id)}
+    SY.synced[path]=Math.max(SY.synced[path]||0,obj.akt||0);saveLocal();return}
+  m=path.match(/^spiele\/([A-Za-z0-9_.~:@+-]+)\.json$/);
+  if(m){if(!obj||obj.id!==m[1])return;const l=spiele[obj.id];
+    if(obj.geloescht){if(l&&(obj.akt||0)>(l.akt||0)){delete spiele[obj.id]}}
+    else if(GR[obj.typ]&&Array.isArray(obj.turns)&&(!l||(obj.akt||0)>(l.akt||0))){if(ui.view==='spiel'&&ui.gid===obj.id)return;spiele[obj.id]=obj}
+    SY.synced[path]=Math.max(SY.synced[path]||0,obj.akt||0);saveG();return}
+  if(path==='vorlagen.json'&&obj&&Array.isArray(obj.vorlagen)){for(const v of obj.vorlagen){if(!v||!v.id||!v.name||!Array.isArray(v.bl))continue;const l=vorlagen.find(x=>x.id===v.id);
+      if(v.geloescht){if(l&&(v.t||0)>=(l.t||0))vorlagen=vorlagen.filter(x=>x.id!==v.id)}else if(!l)vorlagen.push(v);else if((v.t||0)>(l.t||0))Object.assign(l,v)}
+    saveV();SY.synced[path]=obj.akt||0;return}
+  if(path==='spieler.json'&&SY.cfg.alle&&obj&&Array.isArray(obj.spieler)){for(const p of obj.spieler){if(p&&p.id&&p.name&&!spieler.some(x=>x.id===p.id)&&!p.haupt)spieler.push({id:String(p.id),name:String(p.name).slice(0,40),t:p.t})}saveSp();return}
+  if(path==='trainer/aktuell.json'&&obj){const bl=Array.isArray(obj.bloecke)?obj.bloecke.filter(s=>s&&TYPES.includes(s.typ)).map(s=>({typ:s.typ,cfg:Object.assign({},s.cfg||{})})):[];
+    SY.trainer={titel:String(obj.titel||'Plan des Trainers').slice(0,80),phase:obj.phase?String(obj.phase).slice(0,60):'',hinweise:Array.isArray(obj.hinweise)?obj.hinweise.map(h=>String(h).slice(0,300)).slice(0,10):[],schluesselwort:obj.schluesselwort?String(obj.schluesselwort).slice(0,30):'',bl,stand:obj.stand?String(obj.stand).slice(0,30):''}}}
+async function hoch(path,obj,keep){const body={message:'Dartmanager: '+path,content:b64e(JSON.stringify(obj))};if(SY.shas[path])body.sha=SY.shas[path];
+  try{const r=await gh('PUT','/contents/'+path,body,keep);SY.shas[path]=r.content.sha;SY.synced[path]=obj.akt||Date.now()}
+  catch(e){if(e.status!==409&&e.status!==422)throw e;
+    const c=await gh('GET','/contents/'+path);if(c){const ro=JSON.parse(b64d(c.content));SY.shas[path]=c.sha;if((ro.akt||0)>=(obj.akt||0)){eingang(path,ro);return}body.sha=c.sha}else delete body.sha;
+    const r=await gh('PUT','/contents/'+path,body,keep);SY.shas[path]=r.content.sha;SY.synced[path]=obj.akt||Date.now()}}
+function syDirty(){if(!syBereit())return false;
+  for(const e of Object.values(store))if((e.akt||0)>(SY.synced['einheiten/'+e.id+'.json']||0))return true;
+  for(const g of Object.values(spiele))if(syncSpiel(g)&&(g.akt||0)>(SY.synced['spiele/'+g.id+'.json']||0))return true;
+  return SY.delG.length>0||vorlagenAkt()>(SY.synced['vorlagen.json']||0)}
+async function syncNow(grund,keep){
+  if(!syBereit())return;if(SY.busy){SY.again=true;return}SY.busy=true;SY.neu=false;SY.state='läuft';syInd();
+  try{
+    if(!SY.checked){const info=await gh('GET','');if(!info)throw new Error('Repository „'+SY.cfg.owner+'/'+SY.cfg.repo+'“ nicht gefunden.');
+      if(info.private!==true){SY.state='gestoppt';throw new Error('Das Repository ist öffentlich. Zum Schutz deiner Daten synchronisiert die App nur mit privaten Repositories.')}
+      if(info.permissions&&info.permissions.push===false)throw new Error('Der Schlüssel darf nicht schreiben (Contents: Read and write fehlt).');SY.checked=true}
+    if(!keep){let tree=null;try{tree=await gh('GET','/git/trees/HEAD?recursive=1')}catch(e){if(e.status!==409)throw e}
+      for(const t of (tree&&tree.tree)||[]){if(t.type!=='blob'||SY.shas[t.path]===t.sha)continue;
+        if(!/^(einheiten|spiele)\/[A-Za-z0-9_.~:@+-]+\.json$|^(vorlagen|spieler)\.json$|^trainer\/aktuell\.json$/.test(t.path))continue;
+        if(t.size>2000000)continue;const bl=await gh('GET','/git/blobs/'+t.sha);
+        try{eingang(t.path,JSON.parse(b64d(bl.content)))}catch(e){}SY.shas[t.path]=t.sha}}
+    for(const e of Object.values(store)){const p='einheiten/'+e.id+'.json';if(!okName(e.id.replace(/[~:@+]/g,'_')))continue;if((e.akt||0)>(SY.synced[p]||0))await hoch(p,e,keep)}
+    for(const g of Object.values(spiele)){const p='spiele/'+g.id+'.json';if(syncSpiel(g)&&(g.akt||0)>(SY.synced[p]||0))await hoch(p,spielFuerSync(g),keep)}
+    for(const id of SY.delG.slice()){await hoch('spiele/'+id+'.json',{id,geloescht:true,akt:Date.now()},keep);SY.delG=SY.delG.filter(x=>x!==id)}
+    const va=vorlagenAkt();if(va>(SY.synced['vorlagen.json']||0))await hoch('vorlagen.json',{akt:va,vorlagen:vorlagen.concat(SY.vDel.map(id=>({id,name:'gelöscht',bl:[],geloescht:true,t:va})))},keep);
+    if(SY.cfg.alle){const sa=Math.max(0,...spieler.map(p=>p.t||0));if(sa>(SY.synced['spieler.json']||0))await hoch('spieler.json',{akt:sa,spieler:spieler.filter(p=>!p.haupt)},keep)}
+    SY.last=Date.now();SY.state='ok';SY.err=''}
+  catch(e){if(SY.state!=='gestoppt')SY.state='fehler';SY.err=e&&e.message?e.message:'Abgleich fehlgeschlagen.';if(e&&e.status===401)SY.checked=false}
+  finally{SY.busy=false;saveSy();syInd();const tippt=/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');
+    if(SY.neu&&!tippt&&['start','spiele','spieler'].includes(ui.view)&&!document.querySelector('.sheet'))render();
+    if(SY.again){SY.again=false;setTimeout(()=>syncNow('nachholen'),1500)}}}
+/* Zeitpunkte: Start, alle 2 min während der Nutzung, nach jeder Einheit/jedem Spiel, beim Verlassen der App */
+function syPlan(){clearInterval(SY.timer);if(!syBereit())return;
+  SY.timer=setInterval(()=>{if(document.hidden)return;if(syDirty()||Date.now()-SY.last>10*60000)syncNow('regelmäßig')},120000)}
+document.addEventListener('visibilitychange',()=>{if(!syBereit())return;if(document.hidden){if(syDirty())syncNow('verlassen',true)}else if(Date.now()-SY.last>60000)syncNow('zurück')});
+window.addEventListener('pagehide',()=>{if(syBereit()&&syDirty())syncNow('verlassen',true)});
+function syNachNutzung(){if(syBereit())setTimeout(()=>syncNow('nach Nutzung'),400)}
+function syInd(){const el=document.getElementById('sync');if(!el||ART)return;
+  if(!syAktiv()){syncLabel('lokal');return}
+  if(!SY.token){el.className='lokal';el.textContent='Sync gesperrt (PIN)';return}
+  el.className={ok:'ok','läuft':'warte',fehler:'fehler',gestoppt:'fehler'}[SY.state]||'lokal';
+  el.textContent={ok:'synchronisiert '+(SY.last?new Date(SY.last).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):''),'läuft':'synchronisiert …',fehler:'Sync-Fehler',gestoppt:'Sync gestoppt'}[SY.state]||'Sync bereit'}
+/* Einstellungen */
+function syKarte(){if(ART)return '';
+  const a=syAktiv(),gesperrt=a&&!SY.token;
+  return `<section class="card" id="sykarte"><h2>Synchronisierung</h2>
+  <p class="mute" style="margin:0">Gleicht Einheiten${SY.cfg.alle?', alle Spiele, Spielerprofile':' und Spiele, die fürs Training zählen,'} und Vorlagen zwischen Handy, PC und Browser über dein <b>privates</b> GitHub-Repository ab. Dort liest sie auch der Trainer. Abgleich beim Start, alle 2 Minuten während der Nutzung, nach jeder Einheit und jedem Spiel und beim Verlassen der App.</p>
+  ${a?`<p class="${SY.state==='fehler'||SY.state==='gestoppt'?'msg':'mute'}" style="margin:8px 0 0">${gesperrt?'Gesperrt: PIN eingeben, um den Abgleich zu starten.':SY.state==='ok'?'Letzter Abgleich: '+esc(new Date(SY.last).toLocaleString('de-DE')):esc(SY.err||'Bereit.')}</p>
+    ${gesperrt?`<div class="row" style="margin-top:8px"><div><label for="sypin1">PIN</label><input id="sypin1" type="password" inputmode="numeric" autocomplete="off"></div><div style="flex:0 0 auto"><button class="pri" data-a="syunlock">Entsperren</button></div></div>`:`<div class="bar"><button class="pri" data-a="synow">Jetzt abgleichen</button><button data-a="syoff">Trennen</button></div>`}
+    ${chk('syalle',SY.cfg.alle,'Auch alle Spiele und Spielerprofile abgleichen (sonst werden Mitspieler als „Gegner 1, 2 …“ hochgeladen und Profile bleiben auf dem Gerät)')}
+    ${SY.trainer?`<p class="mute" style="margin:8px 0 0">Trainer-Plan geladen: <b>${esc(SY.trainer.titel)}</b>${SY.trainer.stand?' ('+esc(SY.trainer.stand)+')':''}</p>`:''}`
+  :`<div class="row" style="margin-top:8px"><div><label for="syo">GitHub-Konto</label><input id="syo" value="${esc(SY.cfg.owner)}" autocomplete="off" autocapitalize="off"></div><div><label for="syr">Privates Repository</label><input id="syr" value="${esc(SY.cfg.repo)}" autocomplete="off" autocapitalize="off"></div></div>
+    <label for="syt" style="margin-top:8px">Zugangsschlüssel (Fine-grained Token, nur dieses Repository, „Contents: Read and write“)</label><input id="syt" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+    <label for="syp" style="margin-top:8px">PIN zum Schutz des Schlüssels (empfohlen, mindestens 4 Ziffern)</label><input id="syp" type="password" inputmode="numeric" autocomplete="new-password">
+    <p class="mute">Der Schlüssel bleibt auf diesem Gerät. Mit PIN ist er verschlüsselt gespeichert; dann fragt die App nach jedem Neustart einmal nach der PIN.</p>
+    ${ui.syErr?`<p class="msg">${esc(ui.syErr)}</p>`:''}<button class="go" data-a="syon">Verbinden und abgleichen</button>`}</section>`}
+function syBind(){const c=document.getElementById('syalle');if(c)c.onchange=()=>{SY.cfg.alle=c.checked;saveSy();if(c.checked)spieler.forEach(p=>p.t=p.t||Date.now());render();syncNow('Einstellung')}}
+async function syAct(a){
+  switch(a){
+  case'syon':{const $=id=>document.getElementById(id),o=$('syo').value.trim(),r=$('syr').value.trim(),t=$('syt').value.trim(),p=$('syp').value.trim();
+    if(!okName(o)||!okName(r))return nack('Konto und Repository bitte ohne Leer- und Sonderzeichen.'),true;
+    if(!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t))return nack('Das sieht nicht wie ein GitHub-Schlüssel aus (beginnt mit github_pat_).'),true;
+    if(p&&p.length<4)return nack('PIN bitte mit mindestens 4 Zeichen.'),true;
+    SY.cfg.owner=o;SY.cfg.repo=r;SY.token=t;SY.checked=false;SY.shas={};SY.synced={};
+    try{await tokSichern(t,p)}catch(e){return nack('Verschlüsseln ging nicht: '+(e.message||e)),true}
+    saveSy();syPlan();render();await syncNow('Verbinden');
+    if(SY.state==='ok'){ui.syErr='';ack('Verbunden. Abgleich läuft automatisch.')}else{nack(SY.err||'Verbinden fehlgeschlagen.');if(SY.state==='gestoppt'||/Schlüssel|Zugriff|nicht gefunden|Name/.test(SY.err)){SY.cfg.tok=null;SY.cfg.enc=null;SY.token=null;ui.syErr=SY.err;saveSy();render()}}
+    return true}
+  case'syunlock':{const p=document.getElementById('sypin1').value;try{SY.token=await tokEntsperren(p);syPlan();render();syncNow('Entsperren');ack('Entsperrt.')}catch(e){nack('PIN falsch.')}return true}
+  case'synow':syncNow('manuell');return true;
+  case'syoff':openSheet(`<h2>Synchronisierung trennen?</h2><p>Der Schlüssel wird von diesem Gerät gelöscht. Deine Daten bleiben auf dem Gerät und im Repository. Den Schlüssel selbst kannst du bei GitHub widerrufen.</p><div class="bar"><button class="redb" data-a="syoffgo">Trennen</button><button data-a="close">Abbrechen</button></div>`);return true;
+  case'syoffgo':SY.cfg.tok=null;SY.cfg.enc=null;SY.token=null;SY.checked=false;clearInterval(SY.timer);saveSy();closeSheet();render();syInd();ack('Getrennt.');return true;
+  }return false}
+if(syBereit()){syPlan();setTimeout(()=>syncNow('Start'),800)}
+setTimeout(syInd,50);
 
 window.__tz={heard,command,norm,deNum,adParse,adDart,legStats,state:()=>({store,cur,ui})};
 render();

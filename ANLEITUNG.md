@@ -42,13 +42,25 @@ Exportiere regelmäßig, z. B. nach jeder Einheit. Die Datei ist auch deine Sich
 Autodarts stellt die Würfe auf dem PC unter `http://127.0.0.1:3180/api/state` bereit. Die Handy-App kann diese Adresse aus Sicherheitsgründen nicht direkt lesen. Deshalb läuft die App für Autodarts auf dem PC selbst, über eine kleine Brücke:
 
 1. Python 3 installieren (Microsoft Store, „Python 3.12“ oder neuer).
-2. Alle Dateien dieses Pakets in einen Ordner legen, z. B. `C:\Trainings-Zaehler`.
+2. Alle Dateien (inklusive Ordner `fonts`) in einen Ordner legen, z. B. `C:\Trainings-Zaehler`.
 3. Autodarts Desktop starten, Kameras laufen lassen.
 4. Im Ordner doppelklicken auf `autodarts-bridge.py` (oder in der Eingabeaufforderung `python autodarts-bridge.py`).
 5. Im Browser am PC `http://localhost:3181` öffnen. Im Training oben „Autodarts“ antippen: grün = verbunden.
 6. Ab dann trägt Autodarts jeden Dart selbst ein (501, Checken, Bob's 27, Technikserien), mit Trefferposition.
 
 Die Einheiten vom PC kommen wie gewohnt über „Alle exportieren“ ins Projekt.
+
+## Synchronisierung zwischen Handy, PC und Browser
+
+Einheiten, Vorlagen und Spiele, die fürs Training zählen, gleicht die App über dein **privates** GitHub-Repository `Dartdaten` ab. Abgleich beim Start, alle 2 Minuten während der Nutzung, nach jeder Einheit und jedem Spiel und beim Verlassen der App. Einrichtung: Startseite → „Synchronisierung“ → Konto, Repository, Zugangsschlüssel und PIN eintragen → „Verbinden und abgleichen“. Auf jedem Gerät einmal.
+
+## Datenschutz
+
+- Die App lädt nichts von fremden Servern (Schriften liegen in der App) und verbindet sich nur mit `api.github.com` und der Brücke auf dem eigenen PC.
+- Abgleich nur mit privaten Repositories; bei einem öffentlichen Repository verweigert die App den Abgleich.
+- Der Zugangsschlüssel gilt nur für `Dartdaten` und nur für „Contents“. Er liegt nur auf dem Gerät, mit PIN verschlüsselt. Bei Verlust des Geräts: Schlüssel bei GitHub widerrufen (Settings → Developer settings → Fine-grained tokens → Revoke).
+- Mitspieler werden vor dem Hochladen durch „Gegner 1, 2 …“ ersetzt; Spielerprofile bleiben auf dem Gerät (abschaltbar).
+- Die Brücke ist nur auf dem eigenen PC erreichbar und gibt nur die App-Dateien heraus.
 
 ## Updates
 

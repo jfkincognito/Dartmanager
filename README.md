@@ -8,3 +8,7 @@ Eingabe per Tippen, Sprache (Aktivierungswort) oder Autodarts. Daten bleiben auf
 - Autodarts am Windows-PC: `autodarts-bridge.py`.
 
 Hier liegen keine Trainingsdaten und keine Schlüssel.
+
+## Datenschutz
+
+Dieses Repository enthält nur den Programmcode. Trainingsdaten liegen auf den Geräten und im privaten Daten-Repository des Spielers, nie hier. Schriften: Barlow (SIL Open Font License, siehe `fonts/OFL-Barlow.txt`).
