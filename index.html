@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-LRSLSAfk1Leu9BFukWvJCNCmsXuHMhwnEqDefQeHyoY='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2ACIaw9UvCIBuHpN2xBmkVxikQ4hXwC+Suf1htP0nLE='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
@@ -1248,7 +1248,7 @@ function renderStart(){
   app.innerHTML=nav()+weiterKarte()+`<section class="card"><h2>Neue Einheit</h2>
   <div class="row"><div><label for="fd">Datum</label><input id="fd" type="date" value="${d}"></div>
   <div><label for="fn">Einheit-Nr.</label><input id="fn" type="number" inputmode="numeric" value="${nextNr()}"></div></div>
-  <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(today()==='2026-12-30'?'t:technik':SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
+  <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
   <p class="mute" id="fb" style="margin:8px 0 0"></p>
   ${SY.trainer&&SY.trainer.hinweise.length?`<div class="frage" style="border-color:var(--grn)"><b>Hinweise des Trainers</b><ul style="margin:6px 0 0;padding-left:20px">${SY.trainer.hinweise.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>${SY.trainer.schluesselwort?`<p class="mute" style="margin:6px 0 0">Schlüsselwort: <b>${esc(SY.trainer.schluesselwort)}</b></p>`:''}</div>`:''}
   <label for="ffo" style="margin-top:10px">Technik-Fokus</label><select id="ffo"><option value="">ohne</option>${Object.keys(FOK).map(k=>`<option value="${k}" ${set.fokus===k?'selected':''}>${FOK[k].n}</option>`).join('')}<option value="eigen" ${set.fokus==='eigen'?'selected':''}>eigener …</option></select>
