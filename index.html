@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5N8w0XJgfirhx2y8bX/V98es6SWNzavS4uiYq+7Cxh0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AcnpYfBkBH14Xrz/fxE/fPjGVGe41/XsC6D6D7++EKI='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
@@ -87,6 +87,11 @@ textarea{min-height:80px;resize:vertical}
 .k{position:relative;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .k small{position:absolute;left:0;right:0;bottom:3px;font:600 12px/1 Barlow,sans-serif;color:var(--grn)}
 .k.can{padding-bottom:14px;box-shadow:inset 0 0 0 2px var(--grn)}
+.fk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px}
+.fk button{min-height:60px;font:700 28px "Barlow Condensed",sans-serif;background:var(--grn);color:#fff;padding:0}
+.fkl{display:flex;justify-content:space-between;margin:4px 0 10px}
+.board .timer{color:inherit;font-size:28px}
+.bar.bar3{flex-wrap:nowrap}.bar.bar3 button{flex:1 1 0;min-width:0;min-height:40px;font-size:13px;padding:0 4px;font-weight:500}
 .disprow{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px}
 .disprow .k,.disprow .disp{min-height:62px;height:62px}
 .disprow .disp{display:grid;place-items:center}
@@ -193,6 +198,7 @@ button.x:hover{color:var(--red)}
 {
 /* ===== Konstanten und Hilfen ===== */
 const STD=[20,16,10,12,6];
+const ROUTINE='Fuß – Ausatmen – Punkt';
 const BAD=new Set([179,178,176,175,173,172,169,166,163]);
 const NOFIN=new Set([169,168,166,165,163,162,159]);
 const CL=[40,60,32,52,20,80,24,84,12,92,100];
@@ -346,6 +352,7 @@ function pushVisit(b,v){const l=lastLeg(b);v.t=Date.now();l.a.push(v);ui.manual=
 function x01Enter(b,mode,val,kd){
   if(frageOffen(b))return nack('Erst sagen, wie viele Darts aufs Doppel gingen.');
   if((b.data.offen||[]).length)return nack('Aufnahme läuft Dart für Dart. Bitte so beenden.');
+  fokSkip(b);
   const r=legRest(lastLeg(b));let s=val;
   if(mode==='rest'){if(val>r)return nack('Rest '+val+' ist größer als der alte Rest '+r+'. Geworfen oder Rest?');s=r-val}
   if(s>180||BAD.has(s))return nack('Unmöglicher Score: '+s+'.');
@@ -378,7 +385,7 @@ function x01Dart(b,f,z,ex){
   const l=lastLeg(b),r=legRest(l);b.data.offen=b.data.offen||[];const of=b.data.offen;
   const r0=r-of.reduce((s,d)=>s+d.v,0);
   if(z===25&&f==='T')return nack('Triple-Bull gibt es nicht.');
-  snap();const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
+  fokSkip(b);snap();const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
   if(nr===0&&f==='D'){pushVisit(b,{s:r,n:of.length,rest:0,d:of.slice()});b.data.offen=[];commit();ack('gecheckt auf '+dl(d)+' mit Dart '+of.length+'. Leg '+(b.data.legs.length-1)+' fertig.','Gecheckt!')}
   else if(nr<2){pushVisit(b,{s:0,n:of.length,rest:r,bust:true,d:of.slice()});b.data.offen=[];commit();ack('überworfen, Rest '+r)}
   else if(of.length===3){pushVisit(b,{s:r-nr,n:3,rest:nr,d:of.slice()});b.data.offen=[];commit();ack('notiert, Rest '+nr)}
@@ -398,18 +405,18 @@ const chkN=b=>b.cfg.anzahl||10;
 const chkFertig=b=>!b.cfg.einspielen&&b.data.reste.length>=chkN(b);
 function chkVorOffen(b){if(!b.cfg.vorlauf||b.cfg.einspielen||chkFertig(b)||(b.data.offen||[]).length)return 0;
   return Math.max(0,2+Math.floor(b.data.reste.length/5)-(b.data.vor||[]).length)}
-function chkVor(b){if(!chkVorOffen(b))return;snap();(b.data.vor=b.data.vor||[]).push({t:Date.now()});commit();const o=chkVorOffen(b);ack(o?'Noch eine Aufnahme auf T20':'Rest '+chkCur(b).r,null,true)}
+function chkVor(b){if(!chkVorOffen(b))return;fokSkip(b);snap();(b.data.vor=b.data.vor||[]).push({t:Date.now()});commit();const o=chkVorOffen(b);ack(o?'Noch eine Aufnahme auf T20':'Rest '+chkCur(b).r,null,true)}
 const chkStop=b=>chkFertig(b)?(nack('Block ist fertig. „Weiter“ tippen.'),true):false;
 function chkEndeText(b){const g=b.data.reste.filter(x=>x.gecheckt).length,n=b.data.reste.length;return 'Block fertig, '+g+' von '+n+' gecheckt.'}
 function weiterBtn(){const e=E(),nx=e.bloecke.find((x,i)=>i>ui.blk&&!x.ende);return nx?`<button class="auf" data-a="bdone">Weiter: ${esc(bt(nx))} →</button>`:'<button class="auf" data-a="end">Einheit beenden</button>'}
 function chkResult(b,k,dd){if(chkStop(b))return;const {r}=chkCur(b);if((b.data.offen||[]).length)return nack('Rest läuft Dart für Dart.');
   if(k&&k<minDarts(r))return nack('Rest '+r+' geht nicht mit Dart '+k+'.');
 
-  snap();b.data.reste.push({rest:r,modus:'schnell',gecheckt:k>0,mitDart:k||null,doppel:k?(dd||chkDblDefault(r)):null,t:Date.now(),fast:isFast()});ui.chkRest=null;ui.chkDbl=null;commit();
+  fokSkip(b);snap();b.data.reste.push({rest:r,modus:'schnell',gecheckt:k>0,mitDart:k||null,doppel:k?(dd||chkDblDefault(r)):null,t:Date.now(),fast:isFast()});ui.chkRest=null;ui.chkDbl=null;commit();
   ack((k?'gecheckt mit Dart '+k:'nicht gecheckt')+(chkFertig(b)?'. '+chkEndeText(b):''),chkFertig(b)?'Block fertig!':null)}
 function chkDart(b,f,z,ex){if(chkStop(b))return;const {r}=chkCur(b);b.data.offen=b.data.offen||[];const of=b.data.offen;
   if(z===25&&f==='T')return nack('Triple-Bull gibt es nicht.');
-  snap();const r0=r-of.reduce((s,d)=>s+d.v,0);const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
+  fokSkip(b);snap();const r0=r-of.reduce((s,d)=>s+d.v,0);const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
   if(nr===0&&f==='D'){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:true,mitDart:darts.length,doppel:dl(d),t:Date.now()});ui.chkRest=null;commit();ack('gecheckt auf '+dl(d)+' mit Dart '+darts.length)}
   else if(nr<2||of.length===3){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:false,mitDart:null,doppel:null,bust:nr<2,t:Date.now()});ui.chkRest=null;commit();ack(nr<2?'überworfen, nicht gecheckt':'nicht gecheckt')}
   else{commit();ack(dSay(d)+', Rest '+nr,null,true)}}
@@ -418,16 +425,43 @@ function chkDart(b,f,z,ex){if(chkStop(b))return;const {r}=chkCur(b);b.data.offen
 function bobHit(b,n,ex){if(b.data.h.length>=21)return nack("Bob's 27 ist fertig.");snap();b.data.h.push(n);if(ex)(b.data.d=b.data.d||[]).push(ex);
   b.data.fast=b.data.fast||[];if(isFast())b.data.fast.push(b.data.h.length-1);
   commit();const s=bobStats(b),i=b.data.h.length;ack('notiert, Stand '+s.s+(i<21?', nächstes '+(i<20?'Doppel '+(i+1):'Bull'):'. Fertig.'))}
-const techN=b=>(b.cfg.serien||3)*5;
+const techN=b=>(b.cfg.serien||3)*(b.cfg.je||5);
 const techFertig=b=>!b.cfg.einwerfen&&b.data.a.length>=techN(b);
-const techZaehlt=b=>!!b.cfg.zaehl&&Math.floor(b.data.a.length/5)+1===b.cfg.zaehl;
+const techZaehlt=b=>!!b.cfg.zaehl&&(b.cfg.zaehl==='alle'||Math.floor(b.data.a.length/5)+1===b.cfg.zaehl);
 const techSumme=b=>{const L=b.data.a.filter(x=>x.z!=null);return L.length?{z:L.reduce((s,x)=>s+x.z,0),n:L.length*3}:null};
 function techAuf(b,ex,z){if(techFertig(b))return nack('Block ist fertig. „Weiter“ tippen.');
   if(techZaehlt(b)&&z==null){if(ex)z=ex.filter(d=>d.z===20&&d.f!=='M').length;else return nack('Wie viele Darts im 20er-Segment? 0 bis 3.')}
-  snap();const a={t:Date.now()};if(ex)a.d=ex;if(z!=null)a.z=z;b.data.a.push(a);commit();const n=b.data.a.length;
+  fokSkip(b);snap();const a={t:Date.now()};if(ex)a.d=ex;if(z!=null)a.z=z;b.data.a.push(a);commit();const n=b.data.a.length;
   if(techFertig(b)){const s=techSumme(b);return ack('Alle Serien fertig.'+(s?' '+s.z+' von '+s.n+' im 20er-Segment.':''),'Block fertig!')}
   if(b.cfg.einwerfen)return ack(n%3===0?ROUTINE:'Aufnahme '+n,null,true);
-  ack(n%5===0?'Serie '+n/5+' fertig. Pause.':'Aufnahme '+(n%5)+' von 5',null,true)}
+  const j=jeS(b);ack(n%j===0?'Serie '+n/j+' fertig. Pause.':'Aufnahme '+(n%j)+' von '+j,null,true)}
+
+/* ===== Technik-Fokus: erst werfen, danach eine Zahl 0–5 (überspringbar) ===== */
+const FOK={stand:{n:'Stand',b:'Wie ein Baum',q:'Standen beide Füße ruhig, bis der dritte Dart steckte?'},
+  linie:{n:'Gerade Linie',b:'Der Dart fliegt auf einer Schiene',q:'Lagen die Ausreißer eher oben oder unten als links oder rechts?'},
+  ellbogen:{n:'Ellbogen',b:'Der Ellbogen hat seinen Platz',q:'Blieb der Oberarm ruhig, ohne vor dem Loslassen abzusinken?'},
+  handgelenk:{n:'Handgelenk',b:'Locker ausrollen',q:'Klappte es bei allen drei Darts gleich ab?'},
+  blick:{n:'Blick',b:'Kleiner Punkt',q:'Blieb der Blick auch beim Nachladen auf dem Punkt?'},
+  rhythmus:{n:'Rhythmus',b:'Gleicher Takt',q:'Kamen alle drei Darts im selben Tempo?'},
+  routine:{n:'Routine',b:ROUTINE,q:'War sie vor jeder Aufnahme vollständig?'}};
+const fokVon=x=>x&&(FOK[x]||{n:String(x).slice(0,40),b:'',q:'Hat es gehalten?'});
+const fokEin=e=>e&&e.fokus?fokVon(e.fokus):null;
+const jeS=b=>b.cfg.je||5;
+const fok99=nr=>{const L=['stand','ellbogen','routine'],k=(nr||0)%3;return{typ:'tech',cfg:{art:'99er mit Fokus',serien:3,je:11,zaehl:'alle',foki:L.slice(k).concat(L.slice(0,k))}}};
+function fokBlock(b,k){const e=E();if(b.typ==='tech'){if(b.cfg.einwerfen)return null;if(b.cfg.foki)return fokVon(b.cfg.foki[k-1]);
+    return e.fokus?fokVon({Stand:'stand','Gerade Linie':'linie',Blick:'blick'}[b.cfg.art]||e.fokus):null}
+  if(!e.fokus||b.cfg.einspielen)return null;return b.typ==='check'?FOK.routine:b.typ==='x01'?fokEin(e):null}
+function fokOffen(b){let k=0;
+  if(b.typ==='tech'){const n=b.data.a.length;if(n&&n%jeS(b)===0)k=n/jeS(b)}
+  else if(b.typ==='check'){const n=b.data.reste.length;if(n&&n%5===0&&!(b.data.offen||[]).length)k=n/5}
+  else if(b.typ==='x01'){if(b.data.frage==null&&!lastLeg(b).a.length&&!(b.data.offen||[]).length)k=b.data.legs.length-1}
+  if(!k||(b.data.fok||[]).some(x=>x.s===k))return null;const f=fokBlock(b,k);return f?{k,f}:null}
+function fokSet(b,v){const o=fokOffen(b);if(!o)return;snap();(b.data.fok=b.data.fok||[]).push({s:o.k,f:o.f.n,v,t:Date.now()});commit();ack(v==null?'übersprungen':o.f.n+' '+v+' von 5',null,true)}
+function fokSkip(b){const o=fokOffen(b);if(o)(b.data.fok=b.data.fok||[]).push({s:o.k,f:o.f.n,v:null,t:Date.now()})}
+function fokCard(o){return `<div class="frage"><b>${esc(o.f.n)}: Wie oft hat es gehalten?</b><p class="mute" style="margin:4px 0 0">${esc(o.f.q)}</p>
+  <div class="fk">${[0,1,2,3,4,5].map(v=>`<button data-a="fok" data-v="${v}">${v}</button>`).join('')}</div><div class="fkl mute"><span>nie</span><span>immer</span></div>
+  <button class="small" data-a="fok" data-v="x">Überspringen</button></div>`}
+const fokText=b=>(b.data.fok||[]).filter(x=>x.v!=null).map(x=>x.f+' '+x.v+'/5').join(', ');
 
 /* ===== Undo, Fehltipp, Quittung ===== */
 function snap(){const b=B();undo.push({e:cur,i:ui.blk,data:JSON.stringify(b.data)});if(undo.length>80)undo.shift()}
@@ -468,15 +502,16 @@ function exportText(e){
     L.push('',`Rohdaten: Datenbank des Dartmanagers, Dokument einheiten/${e.id}.`);return L.join('\n')}
   L.push(`Phase ${e.phase} · ${e.uhrzeit} Uhr · ${e.planQuelle||VARN[e.variante]||e.variante} · Dauer ${mins(tot)} min${e.ende?'':' (Einheit noch offen)'} · erfasst mit dem Dartmanager`,'');
   if(e.schlaf||e.ermuedung!=null||e.koffein)L.push(`Zustand: Schlaf ${e.schlaf||'–'} · Ermüdung ${e.ermuedung??'–'}/10 · Koffein ${e.koffein?'ja':'nein'}`,'');
+  if(e.fokus)L.push(`Technik-Fokus: ${fokEin(e).n} (Selbsteinschätzung 0–5 nach Serie, 5 Resten oder Leg)`,'');
   L.push('## Blöcke');
   for(const b of e.bloecke){if(b.typ==='x01')continue;
     const t=b.start?` (${mins(bdur(b))} min)`:'';
     if(!b.start){L.push(`- ${bt(b)}: nicht gemacht.`);continue}
     if(b.typ==='auf')L.push(`- Aufwärmen${t}: ${b.data.ok.length?b.data.ok.map(i=>AUF[i].replace(/ \(.*\)/,'')).join(', '):'ohne Häkchen'}.`);
     if(b.typ==='check'){const R=b.data.reste,g=R.filter(r=>r.gecheckt);const one=R.filter(r=>!/,/.test(WEG[r.rest]||'D'));const fz=R.filter(r=>r.fast).length;
-      L.push(`- Stellen und Checken${b.cfg.wdh?' (Wiederholung)':''}${t}: ${(b.data.vor||[]).length?'Rhythmus-Vorlauf '+b.data.vor.length+' Aufnahmen, ':''}**${g.length}/${R.length} gecheckt**${b.cfg.ziel?' (Ziel '+b.cfg.ziel+')':''} (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')+(r.fast?' (Eingabe <1 s nach der vorigen)':'')).join('; ')+'.'+(fz?` ${fz} Eingabe(n) sehr schnell hintereinander, evtl. Fehltipp.`:''))}
+      L.push(`- Stellen und Checken${b.cfg.wdh?' (Wiederholung)':''}${t}: ${(b.data.vor||[]).length?'Rhythmus-Vorlauf '+b.data.vor.length+' Aufnahmen, ':''}**${g.length}/${R.length} gecheckt**${b.cfg.ziel?' (Ziel '+b.cfg.ziel+')':''} (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')+(r.fast?' (Eingabe <1 s nach der vorigen)':'')).join('; ')+'.'+(fz?` ${fz} Eingabe(n) sehr schnell hintereinander, evtl. Fehltipp.`:'')+(fokText(b)?` Einschätzung je 5 Reste: ${fokText(b)}.`:''))}
     if(b.typ==='tech'){const a=b.data.a,c={};a.forEach(x=>{if(x.w)c[x.w]=(c[x.w]||0)+1});const ws=Object.keys(c);
-      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/5)} Serien, ${a.length} Aufnahmen`+(ws.length?' (alte Erfassung mit Wörtern: '+ws.map(w=>w+' '+c[w]).join(', ')+')':'')+(techSumme(b)?`, 20er-Segment ${techSumme(b).z}/${techSumme(b).n} Darts`:'')+'.')}
+      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/jeS(b))} Serien, ${a.length} Aufnahmen`+(ws.length?' (alte Erfassung mit Wörtern: '+ws.map(w=>w+' '+c[w]).join(', ')+')':'')+(techSumme(b)?`, 20er-Segment ${techSumme(b).z}/${techSumme(b).n} Darts`:'')+(b.cfg.foki?' ('+b.cfg.foki.map((x,k)=>{const q=a.slice(k*11,k*11+11);return fokVon(x).n+' '+q.reduce((s,y)=>s+(y.z||0),0)+'/'+q.length*3}).join(', ')+')':'')+(fokText(b)?`. Einschätzung: ${fokText(b)}`:'')+'.')}
     if(b.typ==='bob'){const s=bobStats(b);L.push(`- Bob's 27${t}: Endstand ${s.s}, siehe Messwerte.`)}
   }
   for(const b of e.bloecke.filter(b=>b.typ==='x01'&&b.start)){
@@ -489,6 +524,7 @@ function exportText(e){
       const bem=[hi.length?hi.join(', '):'',bu?bu+'× überworfen':'',s.fertig?'Checkout '+last.s:'nicht beendet',fz?fz+' Eingabe(n) <1 s, evtl. Fehltipp':''].filter(Boolean).join('; ');
       L.push(`| ${i+1} | ${s.darts} | ${de(s.avg)} | ${dvs} | ${s.unvoll?'–':(s.after??'–')} | ${bem} |`)});
     L.push(`| Gesamt | ${D} | ${D?de(P/D*3):'–'} | | | ${b.data.legs.filter(l=>legStats(l).fertig).length} Legs gecheckt |`);
+    if(fokText(b))L.push('',`Einschätzung je Leg: ${fokText(b)}.`);
     if(uv)L.push('',`${uv} Leg(s) am Leg-Ende nicht vollständig erfasst; diese Legs zählen nicht zur Doppelquote.`);
   }
   L.push('','## Messwerte');
@@ -573,6 +609,7 @@ function command(t){
     if(a.type==='dbl'&&has(/\b(drin|getroffen|treffer|ja)\b/)){V.ask=null;dartIn(b,'D',a.z);return true}
     if(a.type==='dbl'&&has(/\b(daneben|vorbei|verfehlt|außen|nein)\b/)){V.ask=null;dartIn(b,'M',0);return true}}
   V.ask=null;
+  if(fokOffen(b)){const n=has(/\bnie\b/)?0:has(/\bimmer\b/)?5:/\b(geworfen|rest|doppel|triple|single|gecheckt|aufnahme)\b/.test(t)?null:num();if(n!=null&&n<=5){fokSet(b,n);return true}if(has(/\b(weiter|überspringen)\b/)){fokSet(b,null);return true}}
   if(b.typ==='bob'){const n=has(/\b(keinen|keiner|nichts)\b/)?0:num();if(n!=null&&n<=3){bobHit(b,n);return true}return false}
   if(b.typ==='tech'){if(techFertig(b)&&has(/\b(weiter|fertig|ok|okay)\b/)){act('bdone');return true}
     if(techZaehlt(b)){const n=has(/\b(keiner|keinen|nichts)\b/)?0:num();if(n!=null&&n<=3){techAuf(b,null,n);return true}}
@@ -679,7 +716,7 @@ function renderEinheit(){
   h+={auf:pAuf,check:pCheck,tech:pTech,x01:pX01,bob:pBob}[b.typ](b);
   h+=`<p class="msg ${ui.info?'info':''}" role="status">${esc(ui.msg)}</p>
   <div class="bar"><button data-a="undo">↶ Rückgängig</button><button class="pri" data-a="bdone">${b.ende?'Block wieder öffnen':'Block fertig → weiter'}</button></div>
-  <div class="bar"><button class="small" data-a="bmove" data-v="-1" ${ui.blk?'':'disabled'}>◀ nach vorn</button><button class="small" data-a="bmove" data-v="1" ${ui.blk<e.bloecke.length-1?'':'disabled'}>nach hinten ▶</button><button class="small" data-a="bdel">Block entfernen</button></div></section>`;
+  <div class="bar bar3"><button class="small" data-a="bmove" data-v="-1" ${ui.blk?'':'disabled'}>◀ nach vorn</button><button class="small" data-a="bmove" data-v="1" ${ui.blk<e.bloecke.length-1?'':'disabled'}>nach hinten ▶</button><button class="small" data-a="bdel">Block entfernen</button></div></section>`;
   h+=`<section class="card"><h2>Notizen</h2><label for="ne">Eigene Einordnung (Stimmung, Gefühl, was auffiel)</label><textarea id="ne">${esc(e.einordnung)}</textarea>
   <label for="np" style="margin-top:10px">Plan, Wünsche, Material, Termine</label><textarea id="np">${esc(e.plan)}</textarea></section>
   <div class="bar"><button data-a="exp" data-v="${esc(e.id)}">Protokoll als Text</button>${e.ende?(e.kontext==='einspielen'?'<button data-a="wk">Wettkampf-Notiz</button>':'<button data-a="refl">Reflexion</button>'):''}<button class="pri" data-a="end">${e.ende?'Einheit beendet':'Einheit beenden'}</button></div>
@@ -721,6 +758,7 @@ function pX01(b){if(b.cfg.einspielen)return pX01E(b);
   let h=`<div class="board"><div class="lbl">Leg ${b.data.legs.length} · Aufnahme ${l.a.length+1}${of.length?' · Dart '+(of.length+1):''}${AD.on?' · Autodarts':''}</div><div class="big num">${r0}</div>
   <div class="side">Leg: ${ls.darts} Darts · Ø ${de(ls.avg)}<br>Gesamt: ${D} Darts · Ø ${D?de(P/D*3):'–'}</div></div>`;
   if(frageOffen(b))return h+pFrage(b)+legList(b);
+  {const fo=fokOffen(b);if(fo)return h+fokCard(fo)+legList(b)}
   {const lf=st.filter(x=>x.fertig).length,need=Math.ceil((b.cfg.bestOf||5)/2);if(lf>=need&&!l.a.length&&!of.length)h+=`<p class="msg info">${lf} Legs gecheckt. Match vorbei? Sonst einfach weiterwerfen.</p>${weiterBtn()}`}
   h+=`<div class="tabs">${['score','dart'].map(m=>`<button data-a="mode" data-v="${m}" class="${mode===m?'on':''}" ${(of.length||AD.on)&&m!=='dart'?'disabled':''}>${{score:'Score',dart:'Dart für Dart'}[m]}</button>`).join('')}</div>`;
   if(mode==='dart')h+=slots(of)+hitRow(r0)+dartPad()+`<div class="bar"><button data-a="bust" class="redb">Überworfen</button></div>`;
@@ -730,15 +768,16 @@ function pX01(b){if(b.cfg.einspielen)return pX01E(b);
   return h+legList(b)}
 function legList(b){return `<h3>Legs</h3>`+b.data.legs.map((x,i)=>{if(!x.a.length)return'';const s=legStats(x);
     return `<div style="margin-top:8px"><b>Leg ${i+1}</b> <span class="mute">· ${s.darts} Darts · Ø ${de(s.avg)}${s.unvoll?' · Doppel unvollständig':s.att.length?' · Doppel '+s.att.filter(d=>d.drin).length+'/'+s.att.length:''}${!s.unvoll&&s.after!=null?' · nach 1. verpasstem Std-Doppel '+s.after:''}${s.fertig?' · ✓':''}</span>
-    <div class="visits">${x.a.map(a=>`<span class="${a.bust?'b':''}">${a.d?esc(a.d.map(dl).join(' ')):a.s}${a.dq&&a.dq.length?' ('+esc(a.dq.map(q=>q.ziel).join(' '))+' ✗)':''}${a.bust?' ✗':' → '+a.rest}</span>`).join('')}</div></div>`}).reverse().join('')}
+    <div class="visits">${x.a.map(a=>`<span class="${a.bust?'b':''}">${a.d?esc(a.d.map(dl).join(' ')):a.s}${a.dq&&a.dq.length?' ('+esc(a.dq.map(q=>q.ziel+(q.drin?' ✓':' ✗')).join(' '))+')':''}${a.bust?' ✗':' → '+a.rest}</span>`).join('')}</div></div>`}).reverse().join('')}
 function pCheck(b){if(b.cfg.einspielen)return pCheckE(b);
   const {i,r}=chkCur(b),R=b.data.reste,g=R.filter(x=>x.gecheckt).length,n=b.cfg.anzahl||10,of=b.data.offen||[];
   const r0=r-of.reduce((s,d)=>s+d.v,0),dd=ui.chkDbl||chkDblDefault(r),mode=AD.on?'dart':ui.chkMode;
   const wie=R.length?`<div class="checks">${R.map(x=>`<span class="${x.gecheckt?'y':''}">${x.rest}${x.gecheckt?' ✓ '+esc(x.doppel||'')+' D'+x.mitDart:' ✗'}${x.fast?' ⚠':''}</span>`).join('')}</div>`:'';
-  if(chkFertig(b)){const z=b.cfg.ziel,ok=!z||g>=z;
+  if(chkFertig(b)&&!fokOffen(b)){const z=b.cfg.ziel,ok=!z||g>=z;
     return `<div class="board"><div class="lbl">Block fertig · alle ${R.length} Reste geworfen</div><div class="big num">${g}<span style="font-size:34px">/${R.length}</span></div><div class="side">gecheckt${z?'<br>Ziel '+z:''}</div></div>`+
       (z?`<p class="msg ${ok?'info':''}">${ok?'Ziel erreicht.':b.cfg.wdh?'Ziel knapp verfehlt. Trotzdem weiter, der Satz ist abgehakt.':'Ziel noch nicht erreicht. Du kannst den Satz einmal wiederholen.'}</p>`:'')+
       weiterBtn()+(!ok&&!b.cfg.wdh?'<div class="bar"><button data-a="chkwdh">Satz einmal wiederholen</button></div>':'')+wie}
+  {const fo=fokOffen(b);if(fo)return `<div class="board"><div class="lbl">${R.length} von ${n} Resten</div><div class="big num">${g}<span style="font-size:34px">/${R.length}</span></div><div class="side">gecheckt</div></div>`+fokCard(fo)+wie}
   const vo=chkVorOffen(b);
   if(vo)return `<div class="board"><div class="lbl">Rhythmus · ${R.length?'nach '+R.length+' von '+n+' Resten':'vor dem ersten Rest'}</div><div class="big num">T20</div><div class="side">noch ${vo} ${vo===1?'Aufnahme':'Aufnahmen'}<br>danach Rest <b>${r}</b></div></div>
     <p class="mute" style="margin:8px 0">Drei lockere Darts auf T20, kein Score. Danach geht es mit den Resten weiter.</p><button class="auf" data-a="chkvor">Aufnahme ✓</button>`+wie;
@@ -758,10 +797,11 @@ function pBob(b){
   h+=`<div class="grid21">${Array.from({length:21},(_,k)=>{const v=k<20?2*(k+1):50;let t='';if(k<i){st+=H[k]?H[k]*v:-v;t=H[k]+'<b>'+st+'</b>'}return `<div class="${k===i?'cur':''}">${k<20?'D'+(k+1):'Bull'}<br>${t||'&nbsp;'}</div>`}).join('')}</div>`;
   return h}
 function pTech(b){if(b.cfg.einwerfen)return pEinwerfen(b);
-  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,last=a[n-1],su=techSumme(b),tx=b.cfg.texte;
-  const lst=`<div class="checks">${Array.from({length:Math.ceil(n/5)},(_,k)=>`<span class="y">Serie ${k+1}: ${Math.min(5,n-k*5)}/5</span>`).join('')}${su?`<span class="y">20er-Segment: ${su.z}/${su.n}</span>`:''}</div>`;
+  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,j=jeS(b),sn=Math.floor(n/j)+1,inS=n%j,last=a[n-1],su=techSumme(b),fo=fokOffen(b),tx=b.cfg.foki?b.cfg.foki.map(x=>'Auf T20. Fokus '+fokVon(x).n+': „'+fokVon(x).b+'“'):b.cfg.texte;
+  const lst=`<div class="checks">${Array.from({length:Math.ceil(n/j)},(_,k)=>{const r=(b.data.fok||[]).find(x=>x.s===k+1&&x.v!=null);return `<span class="y">Serie ${k+1}: ${Math.min(j,n-k*j)}/${j}${r?' · '+esc(r.f)+' '+r.v:''}</span>`}).join('')}${su?`<span class="y">20er-Segment: ${su.z}/${su.n}</span>`:''}</div>`;
+  if(fo)return `<div class="board"><div class="lbl">Serie ${sn-1} von ${ser} fertig</div><div class="big num" style="font-size:44px">Pause</div><div class="side"><span class="timer" data-since="${last.t}"></span></div></div>${fokCard(fo)}`;
   if(techFertig(b))return `<div class="board"><div class="lbl">Block fertig</div><div class="big num">${ser}<span style="font-size:34px"> ${ser===1?'Serie':'Serien'}</span></div><div class="side">${su?su.z+' von '+su.n+' Darts<br>im 20er-Segment':n+' Aufnahmen'}</div></div><p class="msg info">Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>${weiterBtn()}${lst}`;
-  let h=`<div class="board"><div class="lbl">Serie ${sn} von ${ser}</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>5 × 3 Darts je Serie</div></div>`;
+  let h=`<div class="board"><div class="lbl">Serie ${sn} von ${ser}</div><div class="big num">${inS+1}<span style="font-size:34px">/${j}</span></div><div class="side">Aufnahmen ${n}<br>${j} × 3 Darts je Serie</div></div>`;
   if(n&&inS===0)h+=`<p class="msg info">Serie ${sn-1} fertig. Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>`;
   h+=`<p class="mute" style="margin:8px 0">${Array.isArray(tx)&&tx.length?esc(tx[Math.min(sn,tx.length)-1]):b.cfg.art==='Stand'?'Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn der Stand eingenommen ist.':b.cfg.art==='Blick'?'Klebepunkt oder Loch im Ziel. Blick bleibt vom ersten bis zum dritten Dart darauf, auch beim Nachladen.':'Serien à 5 Aufnahmen.'}${techZaehlt(b)?'':' Das Trefferbild zählt hier nicht.'}</p>`;
   h+=techZaehlt(b)?`<p class="turn">Aufnahme fertig: Wie viele Darts im <b>20er-Segment</b>?</p><div class="bob">${[0,1,2,3].map(k=>`<button data-a="tw" data-v="${k}" style="background:var(--grn);color:#fff">${k}</button>`).join('')}</div>`:`<button class="auf" data-a="tw">Aufnahme ✓</button>`;
@@ -822,8 +862,8 @@ function act(a,v,el){
   case'bmove':{const j=ui.blk+ +v;const L=e.bloecke;[L[ui.blk],L[j]]=[L[j],L[ui.blk]];ui.blk=j;touch(e);render();break}
   case'bdel':if(ui.delAsk!==b.id){ui.delAsk=b.id;nack('Nochmal tippen, um „'+bt(b)+'“ mit allen Daten zu entfernen.');break}
     e.bloecke.splice(ui.blk,1);if(!e.bloecke.length)e.bloecke.push(mkBlock({typ:'x01',cfg:{bestOf:5}}));ui.blk=Math.min(ui.blk,e.bloecke.length-1);ui.delAsk=null;ui.msg='';touch(e);render();break;
-  case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
-  case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5),vorlauf:true}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
+  case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['f99','99er mit Fokus'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
+  case'add':{const s=v==='f99'?fok99(e.nr):v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5),vorlauf:true}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
     const nb=mkBlock(s);nb.start=Date.now();e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';ui.warn='';closeSheet();touch(e);render();break}
   case'close':closeSheet();if(AD.test){AD.test=false;if(!AD.on)clearTimeout(AD.t)}break;
   case'undo':doUndo();break;
@@ -849,6 +889,7 @@ function act(a,v,el){
   case'chk':chkResult(b,+v,ui.chkDbl);break;
   case'bob':bobHit(b,+v);break;
   case'tw':techAuf(b,null,v==null?null:+v);break;
+  case'fok':fokSet(b,v==='x'?null:+v);break;
   case'chkvor':chkVor(b);break;
   case'chkwdh':{const nb=mkBlock({typ:'check',cfg:Object.assign({},b.cfg,{wdh:true})});nb.start=Date.now();b.ende=nb.start;e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';ui.warn='';touch(e);render();break}
   case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
@@ -1167,16 +1208,16 @@ function planFrom(v,d){const p=phaseFor(d);
   if(v==='tr'&&SY.trainer)return{quelle:'Plan des Trainers „'+SY.trainer.titel+'“',variante:'trainer',bl:JSON.parse(JSON.stringify(SY.trainer.bl))};
   if(v.startsWith('v:')){const x=vorlagen.find(x=>x.id===v.slice(2));if(x)return{quelle:'Vorlage „'+x.name+'“',variante:'eigen',bl:JSON.parse(JSON.stringify(x.bl))}}
   return{quelle:'eigener Plan',variante:'eigen',bl:[]}}
-const ADDS=[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]];
-const specFor=v=>v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5),vorlauf:true}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
+const ADDS=[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['f99','99er mit Fokus'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]];
+const specFor=v=>v==='f99'?fok99((ui.neu&&ui.neu.nr)||nextNr()):v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5),vorlauf:true}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
 const VARN=Object.assign({eigen:'eigener Plan',trainer:'Plan des Trainers',einspielen:'Einspielen'},VAR);
 function readStart(){if(ui.view==='planer'&&ui.neu)return ui.neu;const $=id=>document.getElementById(id);
-  return{d:$('fd').value||today(),nr:+$('fn').value||nextNr(),v:$('fv').value,schlaf:$('fs').value,ermuedung:$('fe').value===''?null:+$('fe').value,koffein:$('fk').checked}}
+  return{d:$('fd').value||today(),nr:+$('fn').value||nextNr(),v:$('fv').value,schlaf:$('fs').value,ermuedung:$('fe').value===''?null:+$('fe').value,koffein:$('fk').checked,fokus:$('ffo').value==='eigen'?$('ffe').value.trim():$('ffo').value}}
 function startEinheit(){const f=readStart(),pl=ui.view==='planer'&&ui.plan?ui.plan:planFrom(f.v,f.d);
   if(!pl.bl.length)return nack('Der Plan ist leer. Erst Blöcke hinzufügen.');
   const ph=phaseFor(f.d),t=new Date(),id='e'+f.d.replace(/-/g,'')+'-'+rid();
   store[id]={id,schema:'trainings-zaehler/1',nr:f.nr,datum:f.d,uhrzeit:pad(t.getHours())+':'+pad(t.getMinutes()),start:Date.now(),ende:null,phase:ph.name,phaseNr:ph.n,variante:pl.variante,planQuelle:pl.quelle,
-    schlaf:f.schlaf||null,ermuedung:f.ermuedung,koffein:!!f.koffein,einordnung:'',plan:'',bloecke:pl.bl.map(mkBlock)};
+    schlaf:f.schlaf||null,ermuedung:f.ermuedung,koffein:!!f.koffein,fokus:f.fokus||null,einordnung:'',plan:'',bloecke:pl.bl.map(mkBlock)};
   store[id].bloecke[0].start=Date.now();
   cur=id;ui.view='e';ui.blk=0;ui.msg='';ui.warn='';ui.plan=null;ui.neu=null;undo=[];touch(store[id]);render()}
 function renderStart(){
@@ -1190,6 +1231,8 @@ function renderStart(){
   <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(today()==='2026-12-30'?'t:technik':SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
   <p class="mute" id="fb" style="margin:8px 0 0"></p>
   ${SY.trainer&&SY.trainer.hinweise.length?`<div class="frage" style="border-color:var(--grn)"><b>Hinweise des Trainers</b><ul style="margin:6px 0 0;padding-left:20px">${SY.trainer.hinweise.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>${SY.trainer.schluesselwort?`<p class="mute" style="margin:6px 0 0">Schlüsselwort: <b>${esc(SY.trainer.schluesselwort)}</b></p>`:''}</div>`:''}
+  <label for="ffo" style="margin-top:10px">Technik-Fokus</label><select id="ffo"><option value="">ohne</option>${Object.keys(FOK).map(k=>`<option value="${k}" ${set.fokus===k?'selected':''}>${FOK[k].n}</option>`).join('')}<option value="eigen" ${set.fokus==='eigen'?'selected':''}>eigener …</option></select>
+  <input id="ffe" maxlength="40" placeholder="z. B. Schulter bleibt hinten" aria-label="Eigener Fokus" value="${esc(set.fokusText||'')}" style="margin-top:8px" ${set.fokus==='eigen'?'':'hidden'}>
   <h3>Zustand vor der Einheit</h3>
   <div class="row"><div><label for="fs">Schlaf letzte Nacht</label><select id="fs"><option value="">–</option>${['unter 5 h','5 h','6 h','7 h','8 h','9 h und mehr'].map(x=>`<option>${x}</option>`).join('')}</select></div>
   <div><label for="fe">Ermüdung (0 frisch – 10 erschöpft)</label><select id="fe"><option value="">–</option>${Array.from({length:11},(_,i)=>`<option value="${i}">${i}</option>`).join('')}</select></div></div>
@@ -1223,9 +1266,11 @@ function renderStart(){
   const bind=(id,k,f)=>document.getElementById(id).onchange=ev=>{set[k]=f(ev.target);saveSet()};
   bind('fda','dartAb',t=>+t.value);bind('fw','wake',t=>t.checked);bind('fww','wakeWord',t=>t.value.trim()||'Zähler');
   if(document.getElementById('flok'))bind('flok','lokal',t=>t.checked);bind('fqs','qSpeak',t=>t.checked);bind('fqb','qBeep',t=>t.checked);bind('fqa','qShow',t=>t.checked);bind('fad','adUrl',t=>t.value.trim());
+  document.getElementById('ffo').onchange=ev=>{set.fokus=ev.target.value;saveSet();document.getElementById('ffe').hidden=set.fokus!=='eigen'};bind('ffe','fokusText',t=>t.value.trim());
   syBind();upd()}
 function paramSel(s,i){
   if(s.typ==='check')return `<select data-pi="${i}" data-pk="anzahl" aria-label="Anzahl Reste">${[5,10,15].map(v=>`<option value="${v}" ${s.cfg.anzahl==v?'selected':''}>${v} Reste</option>`).join('')}</select>`;
+  if(s.typ==='tech'&&s.cfg.foki)return '';
   if(s.typ==='tech')return `<select data-pi="${i}" data-pk="serien" aria-label="Serien">${[1,2,3,4].map(v=>`<option value="${v}" ${s.cfg.serien==v?'selected':''}>${v} ${v===1?'Serie':'Serien'}</option>`).join('')}</select>`;
   if(s.typ==='x01')return `<select data-pi="${i}" data-pk="bestOf" aria-label="Best of">${[1,3,5,7].map(v=>`<option value="${v}" ${s.cfg.bestOf==v?'selected':''}>Best of ${v}</option>`).join('')}</select>`;
   return ''}
@@ -1299,7 +1344,7 @@ function rfAct(a,v){const e=E();
 
 /* ===== Einspielen vor dem Wettkampf (Auftrag 5) ===== */
 const AUF_E=['Einbeinstand links (1 min, freier Fuß schreibt Zahlen)','Einbeinstand rechts (1 min)','Blicksprünge Bull ↔ D20 (etwa 20-mal, Kopf ruhig)','Blicksprünge D16 ↔ D8 (etwa 20-mal)'];
-const ROUTINE='Fuß – Ausatmen – Punkt';
+
 const isE=b=>!!(b&&b.cfg&&(b.cfg.einspielen||b.cfg.einwerfen||b.cfg.liste==='einspielen'));
 function planEinspielen(min){const m={40:[5,10,10],30:[4,6,6],20:[3,3,3]}[min]||[5,10,10];
   return[{typ:'auf',cfg:{liste:'einspielen',min:m[0]}},{typ:'tech',cfg:{art:'Einwerfen',ziel:'T20',min:m[1],einwerfen:true}},{typ:'check',cfg:{einspielen:true,min:m[2]}},{typ:'x01',cfg:{bestOf:5,einspielen:true}}]}

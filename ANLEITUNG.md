@@ -38,6 +38,11 @@ Exportiere regelmäßig, z. B. nach jeder Einheit. Die Datei ist auch deine Sich
 
 Fester Ablauf: 2 Aufnahmen auf T20, 5 Reste, 1 Aufnahme auf T20, 5 Reste. Danach ist der Block fertig. Hat der Block ein Ziel und wird es verfehlt, lässt sich der Satz einmal wiederholen.
 
+## Technik-Fokus (freiwillig)
+
+Beim Start unter „Technik-Fokus“ einen Punkt wählen, z. B. Ellbogen oder Routine. Nach jeder Technikserie, nach 5 Resten und nach jedem Leg fragt die App dann mit einer Zahl von 0 (nie) bis 5 (immer), wie oft es gehalten hat. „Überspringen“ geht immer, bei „ohne“ fragt sie nicht.
+Unter „+ Block“ gibt es „99er mit Fokus“: 99 Darts auf T20 in drei Serien (Stand, Ellbogen, Routine), je Aufnahme die Treffer im 20er-Segment.
+
 ## Sprache (Hände frei)
 
 - Im Training oben „Sprache aus“ antippen, dann steht dort „Sprache an“. Das Handy fragt einmal nach dem Mikrofon.
