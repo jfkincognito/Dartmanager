@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2ACIaw9UvCIBuHpN2xBmkVxikQ4hXwC+Suf1htP0nLE='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ASCbx8ClPY00laUZyfCDar9ebP8aL66ynm1dLDLYpao='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
@@ -1280,7 +1280,7 @@ function renderStart(){
   <label for="fad">Adresse des Board-Managers</label><input id="fad" placeholder="${esc(adBase())}" value="${esc(set.adUrl)}">
   <p class="mute">Leer lassen für ${esc(adBase())}. Verbinden im Training oder Spiel über die Taste „Autodarts“ oben.</p><button class="small" data-a="adtest">Autodarts testen und einmessen</button>
   <button data-a="sprachhilfe" class="small">Sprechformen anzeigen</button></section>`;
-  const upd=()=>{const v=document.getElementById('fd').value||d,p=phaseFor(v),pv=document.getElementById('fv').value;ui.sd=v;ui.sv=pv;
+  const upd=ev=>{const v=document.getElementById('fd').value||d,p=phaseFor(v),pv=document.getElementById('fv').value;if(ev){ui.sd=v;if(ev.target.id==='fv')ui.sv=pv} // Vorauswahl erst nach eigener Wahl festhalten
     document.getElementById('fp').textContent=p.name;const bl=planFrom(pv,v).bl;document.getElementById('fb').textContent=bl.length?'Blöcke: '+bl.map(s=>bt(mkBlock(s))).join(' → '):'Noch keine Blöcke: „Plan anpassen“ tippen.'};
   document.getElementById('fd').onchange=upd;document.getElementById('fv').onchange=upd;
   const bind=(id,k,f)=>document.getElementById(id).onchange=ev=>{set[k]=f(ev.target);saveSet()};
@@ -1330,6 +1330,8 @@ function genFragen(e){const F=[],m=dblStats(e),blk=t=>e.bloecke.filter(b=>b.typ=
   if(std.length>=2){std.sort((a,b)=>a.q-b.q);const w=std[0],b=std[std.length-1];
     if(b.q>w.q)F.push({id:'doppel',f:`Doppel heute: ${b.k} am besten (${Math.round(b.q*100)} %), ${w.k} am schwächsten (${Math.round(w.q*100)} % bei ${w.n} Darts). Wie siehst du ${w.k}?`,o:[`${w.k} liegt mir heute nicht`,`Auf ${w.k} zielte ich unsicher`,'Zufall, zu wenige Darts',`${w.k} will ich gezielt üben`]})}
   const xs=blk('x01');let dq=null;
+  // Vergleich mit dem Checken: je Aufnahme mit checkbarem Rest 12–100, nicht je Doppel-Dart
+  let cv=0,ch=0;for(const b of xs)for(const l of b.data.legs){let r=501;for(const a of l.a){if(r>=12&&r<=100&&inRange(r)&&minDarts(r)<3){cv++;if(a.rest===0)ch++}r=a.rest}}
   if(xs.length){let D=0,P=0,att=0,hit=0,lo=0,vis=0;const af=[];
     for(const b of xs)for(const l of b.data.legs){if(!l.a.length)continue;const s=legStats(l);D+=s.darts;P+=s.pts;if(!s.unvoll){att+=s.att.length;hit+=s.att.filter(d=>d.drin).length;if(s.after!=null)af.push(s.after)}l.a.forEach(a=>{vis++;if(!a.bust&&a.s<40)lo++})}
     const avg=D?P/D*3:0,mean=af.length?af.reduce((a,b)=>a+b,0)/af.length:null;dq=att?Math.round(hit/att*100):null;
@@ -1337,7 +1339,8 @@ function genFragen(e){const F=[],m=dblStats(e),blk=t=>e.bloecke.filter(b=>b.typ=
     if(dq!=null&&dq>=30)o.push('Die Doppel kamen gut');if(vis&&lo/vis>0.3)o.push(`Zu viele kleine Aufnahmen beim Scoring (${lo} von ${vis} unter 40)`);
     o.push('Das Scoring lief gut','Lief wie erwartet','Der Gegner hat Druck gemacht');
     F.push({id:'x01',f:`501: Ø ${de(avg)}${dq!=null?`, Doppelquote ${dq} % (${hit}/${att})`:''}${mean!=null?`, im Schnitt ${de(mean)} Darts nach dem ersten verpassten Standarddoppel`:''}. Was war entscheidend?`,o})}
-  if(ckq!=null&&dq!=null&&Math.abs(dq-ckq)>=20)F.push({id:'kontext',f:`Doppel im Checken ${ckq} %, im 501 ${dq} %. Woran liegt der Unterschied?`,o:dq>ckq?['Im Spiel bin ich fokussierter','Das Checken kam zu früh, noch kalt','Im Checken fehlte der Spielrhythmus','Zufall, kleine Zahl']:['Im Spiel war mehr Druck','Gegen Ende müde geworden','Im Checken war der Rhythmus besser','Zufall, kleine Zahl']});
+  const cq=cv?Math.round(ch/cv*100):0;
+  if(ck.length>=10&&cv>=8&&Math.abs(cq-ckq)>=20)F.push({id:'kontext',f:`Aufnahmen mit Check: beim Checken ${ckq} %, im 501 ${cq} % (${ch}/${cv}). Woran liegt der Unterschied?`,o:cq>ckq?['Im Spiel bin ich fokussierter','Das Checken kam zu früh, noch kalt','Im Checken fehlte der Spielrhythmus','Zufall, kleine Zahl']:['Im Spiel war mehr Druck','Gegen Ende müde geworden','Im Checken war der Rhythmus besser','Zufall, kleine Zahl']});
   blk('bob').forEach(b=>{if(!b.data.h.length)return;const s=bobStats(b),df=s.s-67;
     F.push({id:'bob',f:`Bob's 27: ${s.s} (Ausgangswert 67, ${df>=0?'+':''}${df}). Was war anders?`,o:df>=0?['Rhythmus auf den Doppeln gefunden','Ruhiger Stand','Glückliche Treffer am Anfang','Nichts Besonderes']:['Früh ins Minus, dann verkrampft','Die hohen Doppel gingen nicht','Müde','Nichts Besonderes']})});
   if(blk('tech').length)F.push({id:'technik',f:'Stand und Blick: Wie stabil fühlte sich der Wurf an?',o:['Sehr stabil, gleichbleibend','Meist stabil, einzelne Wackler','Am Anfang wackelig, dann besser','Wurde mit der Zeit schlechter','Kaum Gefühl dafür']});
