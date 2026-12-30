@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AcnpYfBkBH14Xrz/fxE/fPjGVGe41/XsC6D6D7++EKI='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-LRSLSAfk1Leu9BFukWvJCNCmsXuHMhwnEqDefQeHyoY='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
@@ -696,7 +696,27 @@ function adToggle(){AD.on=!AD.on;clearTimeout(AD.t);AD.seen=0;AD.buf=[];if(AD.on
 function renderAd(){const el=document.getElementById('adBtn');if(!el)return;el.hidden=!['e','spiel'].includes(ui.view);el.textContent='Autodarts '+(AD.on?(AD.err?'✗':'●'):'aus');el.className=AD.on?(AD.err?'ad bad':'ad on'):'ad';el.title=AD.on?(AD.err||AD.status||'verbunden'):'nicht verbunden'}
 
 /* ===== Render ===== */
-function render(){
+/* ===== Weitermachen nach dem Schließen: merkt sich, wo man gerade ist ===== */
+const LSO='dz.offen.v1',FRISCH=12*3600000;
+const offenE=e=>!!(e&&!e.geloescht&&!e.ende&&Array.isArray(e.bloecke)&&e.bloecke.length);
+const offenG=g=>!!(g&&GR[g.typ]&&!g.ende&&g.turns.length);
+const frisch=x=>Date.now()-(x.akt||x.start||0)<FRISCH;
+function posSave(){let o=null;
+  if(ui.view==='e'&&cur&&store[cur]&&(ui.rfOpen||offenE(store[cur])))o={view:'e',id:cur,blk:ui.blk,refl:ui.rfOpen?(ui.rf||{}):null};
+  else if(ui.view==='spiel'&&spiele[ui.gid]&&!spiele[ui.gid].ende)o={view:'spiel',id:ui.gid};
+  try{o?localStorage.setItem(LSO,JSON.stringify(o)):localStorage.removeItem(LSO)}catch(e){}}
+function posLoad(){let o=null;try{o=JSON.parse(localStorage.getItem(LSO)||'null')}catch(e){}
+  if(!o)return;
+  if(o.view==='e'){const e=store[o.id];if(!e||e.geloescht||!Array.isArray(e.bloecke)||!frisch(e))return;
+    const refl=!!(o.refl&&e.ende&&!e.reflexion);if(!refl&&!offenE(e))return;
+    cur=o.id;ui.view='e';ui.blk=Math.min(Math.max(0,+o.blk||0),e.bloecke.length-1);
+    if(refl){ui.rf=o.refl;render();showReflexion(e)}
+    return}
+  if(o.view==='spiel'){const g=spiele[o.id];if(g&&!g.ende&&GR[g.typ]&&frisch(g)){ui.gid=o.id;ui.view='spiel'}}}
+function weiterKarte(){const L=Object.values(store).filter(e=>offenE(e)&&frisch(e)).map(e=>({t:e.akt||e.start,a:'open',id:e.id,n:e.kontext==='einspielen'?'Einspielen':'Einheit '+e.nr}))
+    .concat(Object.values(spiele).filter(g=>offenG(g)&&frisch(g)).map(g=>({t:g.akt||g.start,a:'gopen',id:g.id,n:'Spiel '+GAMES[g.typ].name}))).sort((a,b)=>b.t-a.t);
+  const x=L[0];return x?`<section class="card"><h2>Läuft noch</h2><button class="go" style="margin:0" data-a="${x.a}" data-v="${esc(x.id)}">${esc(x.n)} weitermachen</button></section>`:''}
+function render(){posSave();
   document.getElementById('homeBtn').hidden=['start','spiele','spieler'].includes(ui.view);renderMic();renderAd();
   if(ui.view==='e'&&cur&&store[cur]&&!store[cur].geloescht)return renderEinheit();
   if(ui.view==='planer'&&ui.plan)return renderPlaner();
@@ -811,7 +831,7 @@ function pTech(b){if(b.cfg.einwerfen)return pEinwerfen(b);
 function tick(){const n=Date.now();document.querySelectorAll('[data-since]').forEach(el=>{const s=+el.dataset.since;if(!s){el.textContent='';return}const u=+el.dataset.until||n;el.textContent='⏱ '+clock(u-s)})}
 setInterval(tick,1000);
 function openSheet(h){sheet.innerHTML=`<div class="sheet" data-a="close"><div role="dialog" aria-modal="true">${h}</div></div>`}
-function closeSheet(){sheet.innerHTML=''}
+function closeSheet(){sheet.innerHTML='';if(ui.rfOpen){ui.rfOpen=false;posSave()}}
 
 /* ===== Import / Export ===== */
 function importData(txt){const o=JSON.parse(txt);const L=Array.isArray(o)?o:o&&Array.isArray(o.einheiten)?o.einheiten:[o];let n=0,u=0,s=0,ok=0;
@@ -855,7 +875,7 @@ function act(a,v,el){
   case'home':ui.view=ui.view==='spiel'?'spiele':'start';cur=null;ui.msg='';ui.warn='';if(V.on)voiceStop();render();break;
   case'nav':ui.view=v;cur=null;ui.msg='';ui.warn='';ui.plan=null;if(V.on)voiceStop();render();window.scrollTo(0,0);break;
   case'new':startEinheit();break;
-  case'open':cur=v;ui.view='e';ui.blk=Math.max(0,store[v].bloecke.findIndex(x=>!x.ende));ui.msg='';ui.warn='';undo=[];render();break;
+  case'open':cur=v;ui.view='e';{const L=store[v].bloecke;let i=L.length-1;while(i>=0&&!(L[i].start&&!L[i].ende))i--;ui.blk=i>=0?i:Math.max(0,L.findIndex(x=>!x.ende))}ui.msg='';ui.warn='';undo=[];render();break;
   case'blk':ui.blk=+v;ui.msg='';ui.warn='';ui.inp='';ui.manual=null;ui.chkRest=null;ui.chkDbl=null;AD.buf=[];{const x=B();if(!x.start){x.start=Date.now();touch(e)}}render();break;
   case'bdone':if(b.ende){b.ende=null}else{if(!b.start)b.start=Date.now();b.ende=Date.now();const nx=e.bloecke.findIndex((x,i)=>i>ui.blk&&!x.ende);if(nx>=0){ui.blk=nx;const x=B();if(!x.start)x.start=Date.now()}}
     ui.msg='';ui.warn='';ui.inp='';touch(e);render();if(V.on)speak('Nächster Block: '+bt(B()));break;
@@ -1225,7 +1245,7 @@ function renderStart(){
   const list=Object.values(store).filter(e=>!e.geloescht).sort((a,b)=>b.start-a.start);
   const chg=list.filter(e=>(e.akt||0)>(set.lastExp||0)).length;
   document.getElementById('ttl').textContent='Dartmanager';
-  app.innerHTML=nav()+`<section class="card"><h2>Neue Einheit</h2>
+  app.innerHTML=nav()+weiterKarte()+`<section class="card"><h2>Neue Einheit</h2>
   <div class="row"><div><label for="fd">Datum</label><input id="fd" type="date" value="${d}"></div>
   <div><label for="fn">Einheit-Nr.</label><input id="fn" type="number" inputmode="numeric" value="${nextNr()}"></div></div>
   <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(today()==='2026-12-30'?'t:technik':SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
@@ -1324,12 +1344,12 @@ function genFragen(e){const F=[],m=dblStats(e),blk=t=>e.bloecke.filter(b=>b.typ=
   F.push({id:'energie',f:`Wie war deine Energie am Ende${e.ermuedung!=null?` (vorher Ermüdung ${e.ermuedung}/10)`:''}?`,o:['Frischer als vorher','Unverändert','Etwas müde','Deutlich erschöpft']});
   F.push({id:'naechstes',f:'Was möchtest du beim nächsten Mal mehr üben?',o:['Doppel im Spielkontext','Scoring (T20/T19)','Stand und Technik','Mehr Match-Praxis','Passt so']});
   return F}
-function showReflexion(e){const F=ui.rfF||(ui.rfF=genFragen(e));ui.rf=ui.rf||{};
+function showReflexion(e){const F=ui.rfF||(ui.rfF=genFragen(e));ui.rf=ui.rf||{};ui.rfOpen=true;posSave();
   openSheet(`<h2>Reflexion Einheit ${esc(e.nr)}</h2><p class="mute">Kurz antippen, was am ehesten passt. Die Antworten gehen ins Protokoll.</p>
   ${F.map(q=>`<div class="rq"><p><b>${esc(q.f)}</b></p><div class="dbl">${q.o.map((x,i)=>`<button data-a="rfa" data-v="${q.id}:${i}" class="${ui.rf[q.id]===x?'on':''}">${esc(x)}</button>`).join('')}</div></div>`).join('')}
   <label for="rfn" style="margin-top:12px">Noch etwas? (optional)</label><textarea id="rfn">${esc(e.einordnung)}</textarea>
   <div class="bar"><button class="pri" data-a="rfsave">Speichern und Protokoll zeigen</button><button data-a="rfskip">Überspringen</button></div>`);
-  document.getElementById('rfn').oninput=ev=>{E().einordnung=ev.target.value}}
+  document.getElementById('rfn').oninput=ev=>{E().einordnung=ev.target.value;touch(E())}}
 function rfAct(a,v){const e=E();
   switch(a){
   case'rfa':{const [id,i]=v.split(':'),q=ui.rfF.find(x=>x.id===id);ui.rf[id]=ui.rf[id]===q.o[+i]?undefined:q.o[+i];const sc=document.querySelector('.sheet>div').scrollTop;showReflexion(e);document.querySelector('.sheet>div').scrollTop=sc;return true}
@@ -1539,7 +1559,7 @@ if(syBereit()){syPlan();setTimeout(()=>syncNow('Start'),800)}
 setTimeout(syInd,50);
 
 window.__tz={heard,command,norm,deNum,adParse,adDart,legStats,state:()=>({store,cur,ui})};
-render();
+posLoad();if(!ui.rfOpen)render();
 }
 
 

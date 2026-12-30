@@ -29,6 +29,10 @@ Hinweis: Bei „Public“ kann jeder mit der Adresse die leere App öffnen. Dein
 Mehrfach importieren schadet nicht: Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.
 Exportiere regelmäßig, z. B. nach jeder Einheit. Die Datei ist auch deine Sicherung, falls das Handy die Daten verliert.
 
+## Weitermachen nach dem Schließen
+
+Schließt du die App mitten in einer Einheit oder einem Spiel, öffnet sie beim nächsten Start dieselbe Stelle, auch eine halb ausgefüllte Reflexion. Das gilt 12 Stunden lang. Gehst du selbst zur Startseite, steht dort oben „Läuft noch“ mit der Taste „weitermachen“. Die Uhr der Einheit läuft währenddessen weiter, die Sprache musst du neu einschalten.
+
 ## Eingabe im 501
 
 - Zahl tippen, dann „OK“ (geworfen) oder „Rest“. Die 0 liegt mittig unter der 8, ⌫ (letzte Ziffer löschen) oben neben der Anzeige.
