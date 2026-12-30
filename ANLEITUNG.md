@@ -29,6 +29,15 @@ Hinweis: Bei „Public“ kann jeder mit der Adresse die leere App öffnen. Dein
 Mehrfach importieren schadet nicht: Neuere Stände ersetzen ältere, nichts wird doppelt angelegt.
 Exportiere regelmäßig, z. B. nach jeder Einheit. Die Datei ist auch deine Sicherung, falls das Handy die Daten verliert.
 
+## Eingabe im 501
+
+- Zahl tippen, dann „OK“ (geworfen) oder „Rest“. Die 0 liegt mittig unter der 8, ⌫ (letzte Ziffer löschen) oben neben der Anzeige.
+- **Gecheckt:** Taste 1, 2 oder 3 etwa eine halbe Sekunde halten = gecheckt mit Dart 1, 2 oder 3. Das geht, sobald der Rest checkbar ist (grüner Rand), und nur bei leerer Anzeige.
+
+## Stellen und Checken
+
+Fester Ablauf: 2 Aufnahmen auf T20, 5 Reste, 1 Aufnahme auf T20, 5 Reste. Danach ist der Block fertig. Hat der Block ein Ziel und wird es verfehlt, lässt sich der Satz einmal wiederholen.
+
 ## Sprache (Hände frei)
 
 - Im Training oben „Sprache aus“ antippen, dann steht dort „Sprache an“. Das Handy fragt einmal nach dem Mikrofon.

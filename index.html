@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Dartmanager">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P61F5z4l9aKAh1X2YLjv/l+DHQ4WmAUYXweGqjxS6Ic='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5N8w0XJgfirhx2y8bX/V98es6SWNzavS4uiYq+7Cxh0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com http://127.0.0.1:3180 http://localhost:3180; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-latin-500-normal.woff2) format("woff2")}
@@ -84,6 +84,13 @@ textarea{min-height:80px;resize:vertical}
 .disp{font:700 44px/1 "Barlow Condensed",sans-serif;text-align:center;padding:8px;border:2px solid var(--line);border-radius:12px;min-height:62px;background:var(--card)}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
 .k{font-size:30px;font-weight:600;min-height:62px}
+.k{position:relative;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.k small{position:absolute;left:0;right:0;bottom:3px;font:600 12px/1 Barlow,sans-serif;color:var(--grn)}
+.k.can{padding-bottom:14px;box-shadow:inset 0 0 0 2px var(--grn)}
+.disprow{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px}
+.disprow .k,.disprow .disp{min-height:62px;height:62px}
+.disprow .disp{display:grid;place-items:center}
+.disprow .hint{font:500 15px/1.2 Barlow,sans-serif}
 .k.ok{background:var(--grn);color:#fff}
 .pad4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .k.rst{background:var(--ink);color:var(--bg);font-size:24px}
@@ -192,7 +199,7 @@ const CL=[40,60,32,52,20,80,24,84,12,92,100];
 const WEG={40:'D20',32:'D16',20:'D10',24:'D12',12:'D6',60:'S20, D20',52:'S20, D16',80:'T20, D10',84:'T20, D12',92:'T20, D16',100:'T20, D20'};
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
 const AUF=['Einbeinstand links (1 min, Fuß schreibt Zahlen)','Einbeinstand rechts (1 min)','Blicksprünge Bull ↔ D20','Blicksprünge D3 ↔ D6','Locker einwerfen'];
-const VAR={voll:'volle Einheit',kurz:'Kurzvariante',zweite:'zweite Einheit am Tag'};
+const VAR={voll:'volle Einheit',kurz:'Kurzvariante',zweite:'zweite Einheit am Tag',technik:'Technik-Einheit (etwa 60 min)'};
 const LS='dz.einheiten.v1',LSS='dz.settings.v1';
 const ART=!!window.claude||window.self!==window.top;
 if(!ART&&location.protocol==='https:'){const m=document.createElement('link');m.rel='manifest';m.href='manifest.webmanifest';document.head.appendChild(m);
@@ -252,6 +259,7 @@ let dict=null,ttsCap=null;
   },()=>{clearTimeout(t);syncLabel('lokal')});
 })();
 
+{const k=store['e20261228-kpgmpo'];if(k&&k.nr===3){k.nr=4;saveLocal()}}
 /* ===== Plan ===== */
 function phaseFor(d){
   if(d<='2026-12-20')return{n:1,name:'1 (Technik lernen)'};
@@ -262,7 +270,12 @@ function phaseFor(d){
   return{n:6,name:'nach dem Turnier'};
 }
 function plan(v,n){
-  const A={typ:'auf'},C=k=>({typ:'check',cfg:{anzahl:k}}),S=k=>({typ:'tech',cfg:{art:'Stand',serien:k}}),B=k=>({typ:'tech',cfg:{art:'Blick',serien:k}}),X=k=>({typ:'x01',cfg:{bestOf:k}});
+  const A={typ:'auf'},C=k=>({typ:'check',cfg:Object.assign({anzahl:k,vorlauf:true},n===3&&k===10?{ziel:3}:{})}),S=k=>({typ:'tech',cfg:{art:'Stand',serien:k}}),B=k=>({typ:'tech',cfg:{art:'Blick',serien:k}}),X=k=>({typ:'x01',cfg:{bestOf:k}});
+  if(v==='technik')return[A,
+    {typ:'tech',cfg:{art:'Stand',serien:3,texte:['Auf T20. Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn du sicher stehst.','Auf T20. Auge von Dart zu Dart wechseln.','Auf T20. Beide Augen offen. Ruhig stehen, bis der dritte Dart steckt.']}},
+    {typ:'tech',cfg:{art:'Gerade Linie',serien:2,zaehl:2,texte:['Auf T20. Der Dart fliegt auf einer Schiene.','Auf T20. Gleiches Bild, jetzt die Darts im 20er-Segment zählen.']}},
+    {typ:'tech',cfg:{art:'Blick',serien:2,texte:['Auf D20. Der Blick bleibt auch beim Nachladen auf dem Punkt.','Auf D16. Der Blick bleibt auch beim Nachladen auf dem Punkt.']}},
+    {typ:'check',cfg:{anzahl:10,vorlauf:true}},X(3)];
   if(v==='zweite')return[C(10),X(5)];
   if(v==='kurz')return[A,C(5),S(1),X(3)];
   if(n===4||n===5)return[A,S(1),C(10),X(5)];
@@ -273,7 +286,7 @@ const TYPES=['auf','check','tech','x01','bob'];
 const init=t=>({auf:{ok:[]},check:{reste:[],offen:[]},tech:{a:[]},x01:{legs:[{a:[]}],offen:[]},bob:{h:[]}})[t];
 const mkBlock=s=>({id:rid(),typ:s.typ,cfg:s.cfg||{},data:init(s.typ),start:null,ende:null});
 function bt(b){if(b.cfg&&b.cfg.liste==='einspielen')return'Körper und Augen';if(b.typ==='check'&&b.cfg.einspielen)return'Checken';if(b.typ==='x01'&&b.cfg.einspielen)return'Match · Best of '+(b.cfg.bestOf||5);return b.typ==='tech'?b.cfg.art:b.typ==='x01'?'501 · Best of '+(b.cfg.bestOf||5):{auf:'Aufwärmen',check:'Stellen und Checken',bob:"Bob's 27"}[b.typ]}
-function nextNr(){let m=2;for(const id in store){const e=store[id];if(!e.geloescht&&e.nr>m)m=e.nr}return m+1}
+function nextNr(){let m=4;for(const id in store){const e=store[id];if(!e.geloescht&&e.nr>m)m=e.nr}return m+1}
 const E=()=>store[cur];
 const B=()=>E().bloecke[ui.blk];
 
@@ -309,10 +322,28 @@ function x01Mode(b){
   return'score'}
 const frageOffen=b=>b.typ==='x01'&&b.data.frage!=null;
 function fq(b){let f=b.data.frage;if(typeof f==='number')f={l:b.data.legs.length-1,i:f};const l=b.data.legs[f.l];return{f,l,a:l&&l.a[f.i]}}
-const minDarts=r=>ziel(r)?1:r<=110?2:3;
+const NO2=new Set([99,102,103,105,106,108,109]);
+const minDarts=r=>ziel(r)?1:r<=110&&!NO2.has(r)?2:3;
+const maxDD=r=>4-minDarts(r); // so viele Darts können in einer Aufnahme höchstens aufs Doppel gehen
+/* Zahlenfeld: ⌫ steht bei der Anzeige, 0 mittig unter der 8. 1/2/3 halten = gecheckt mit Dart 1/2/3 */
+function numPad(g,min){const R=g?'data-a="gok" data-v="rest"':'data-a="krest"',O=g?'data-a="gok" data-v="score"':'data-a="kok"';
+  return `<div class="disprow"><div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):`<span class="mute hint">Zahl, dann OK (geworfen) oder Rest</span>`}</div><button class="k" data-a="${g}kb" aria-label="letzte Ziffer löschen">⌫</button></div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>{const c=min&&n<=3&&n>=min;return `<button class="k ${c?'can':''}" data-a="${g}k" data-v="${n}" ${c?`data-hold="${n}"`:''}>${n}${c?`<small>halten: ✓ Dart ${n}</small>`:''}</button>`}).join('')}
+  <button class="k rst" ${R}>Rest</button><button class="k" data-a="${g}k" data-v="0">0</button><button class="k ok" ${O}>OK</button></div>`}
+const holdMin=r=>inRange(r)?minDarts(r):0;
+function checkHalten(k){
+  if(ui.view==='spiel'){const g=G();if(!g||g.frage)return;const s=gState(g);if(s.over)return;const r=s.P[s.cur].rest,n0=ui.gundo.length;
+    gScore('score',r);if(!g.frage||!g.frage.co)return;const min=ui.gco.min;gFrage('k',k);
+    if(g.frage&&k===min)gFrage('dd',1);
+    if(!g.frage)ui.gundo.length=n0+1;return}
+  if(ui.view!=='e')return;const b=B();if(b.typ!=='x01'||frageOffen(b))return;const r=legRest(lastLeg(b)),n0=undo.length;
+  if(!inRange(r)||k<minDarts(r))return nack('Rest '+r+' geht nicht mit '+k+(k===1?' Dart.':' Darts.'));
+  x01Enter(b,'score',r,k);if(!frageOffen(b))return;
+  ui.coDart=k;ui.coDbl=chkDblDefault(r);
+  if(k===1){coDone(b);undo.length=Math.min(undo.length,n0+1)}else render()}
 function pushVisit(b,v){const l=lastLeg(b);v.t=Date.now();l.a.push(v);ui.manual=null;
   if(v.rest===0)b.data.legs.push({a:[]})}
-function x01Enter(b,mode,val){
+function x01Enter(b,mode,val,kd){
   if(frageOffen(b))return nack('Erst sagen, wie viele Darts aufs Doppel gingen.');
   if((b.data.offen||[]).length)return nack('Aufnahme läuft Dart für Dart. Bitte so beenden.');
   const r=legRest(lastLeg(b));let s=val;
@@ -320,7 +351,7 @@ function x01Enter(b,mode,val){
   if(s>180||BAD.has(s))return nack('Unmöglicher Score: '+s+'.');
   const nr=r-s;
   if(nr===0){if(!inRange(r))return nack('Rest '+r+' geht nicht mit drei Darts.');
-    if(b.cfg.einspielen){if(matchVorbei(b))return;snap();pushVisit(b,{s:r,n:3,rest:0});const t=legEnde(b,true);commit();return ack('Gecheckt! '+t,'Gecheckt!')}
+    if(b.cfg.einspielen){if(matchVorbei(b))return;snap();pushVisit(b,{s:r,n:kd||3,rest:0});const t=legEnde(b,true);commit();return ack('Gecheckt! '+t,'Gecheckt!')}
     snap();const fast=isFast(),li=b.data.legs.length-1;pushVisit(b,{s:r,n:3,rest:0,fast});
     b.data.frage={l:li,i:b.data.legs[li].a.length-1,co:true};ui.dqMore=false;ui.coDart=minDarts(r)===3?3:null;ui.coDbl=ziel(r);commit();
     return ack('gecheckt! Mit welchem Dart, auf welches Doppel?','Gecheckt!')}
@@ -331,12 +362,12 @@ function x01Enter(b,mode,val){
     return ack(nr<0||nr===1?'überworfen, Rest '+r+'. Darts aufs Doppel?':'notiert, Rest '+nr+'. Darts aufs Doppel?','Darts aufs Doppel?')}
   commit();ack(nr<0||nr===1?'überworfen, Rest '+r:'notiert, Rest '+nr)}
 function dqAdd(b,z){const {f,a}=fq(b);if(!a)return;
-  if((a.dqTmp||[]).length>=(f.co?2:3))return nack(f.co?'Höchstens zwei verfehlte Doppel vor dem Checkout.':'Mehr als drei Darts gehen nicht.');
+  const {l}=fq(b),pr=f.i?l.a[f.i-1].rest:501,mx=f.co?maxDD(pr)-1:maxDD(pr);if((a.dqTmp||[]).length>=mx)return nack('Bei Rest '+pr+(mx?(mx===1?' geht höchstens ein verfehlter Doppel-Dart.':' gehen höchstens '+mx+' verfehlte Doppel-Darts.'):' geht davor kein verfehlter Doppel-Dart.'));
   snap();a.dqTmp=a.dqTmp||[];
   a.dqTmp.push({ziel:z,drin:false,t:Date.now()});commit();ack(z+' daneben, notiert')}
-function coDone(b){const {a}=fq(b);if(!a)return;const k=ui.coDart,z=ui.coDbl,m=a.dqTmp||[];
+function coDone(b){const {f,l,a}=fq(b);if(!a)return;const k=ui.coDart,z=ui.coDbl,m=a.dqTmp||[];
   if(!k||!z)return nack(!k?'Mit welchem Dart?':'Auf welches Doppel?');
-  if(m.length>k-1)return nack('Mit Dart '+k+' gehen höchstens '+(k-1)+' Fehlversuche davor.');
+  const fm=Math.max(0,k-minDarts(f.i?l.a[f.i-1].rest:501));if(m.length>fm)return nack('Mit Dart '+k+(fm?' geht höchstens '+fm+' Fehlversuch davor.':' geht kein Fehlversuch davor. „Rückgängig“ nimmt ihn zurück.'));
   snap();a.n=k;a.dq=[...m,{ziel:z,drin:true,t:Date.now()}];delete a.dqTmp;b.data.frage=null;ui.coDart=ui.coDbl=null;commit();
   ack('gecheckt auf '+z+' mit Dart '+k+'. Leg '+(b.data.legs.length-1)+' fertig.','Gecheckt!')}
 function dqDone(b,none){const {a}=fq(b);if(!a)return;snap();
@@ -362,11 +393,21 @@ function x01Bust(b){
 /* ===== Stellen und Checken ===== */
 function chkCur(b){const i=b.data.reste.length;const r=ui.chkRest??CL[i%CL.length];return{i,r}}
 function chkDblDefault(r){const w=WEG[r];if(w){const m=w.match(/D(\d+)$/);return m?'D'+m[1]:null}return ziel(r)}
-function chkResult(b,k,dd){const {r}=chkCur(b);if((b.data.offen||[]).length)return nack('Rest läuft Dart für Dart.');
-  if(k===1&&r>50)return nack('Rest '+r+' geht nicht mit einem Dart.');
+/* Ablauf: Vorlauf (2 Aufnahmen T20), 5 Reste, 1 Aufnahme T20, 5 Reste … bis die Anzahl erreicht ist. Dann ist der Block fertig. */
+const chkN=b=>b.cfg.anzahl||10;
+const chkFertig=b=>!b.cfg.einspielen&&b.data.reste.length>=chkN(b);
+function chkVorOffen(b){if(!b.cfg.vorlauf||b.cfg.einspielen||chkFertig(b)||(b.data.offen||[]).length)return 0;
+  return Math.max(0,2+Math.floor(b.data.reste.length/5)-(b.data.vor||[]).length)}
+function chkVor(b){if(!chkVorOffen(b))return;snap();(b.data.vor=b.data.vor||[]).push({t:Date.now()});commit();const o=chkVorOffen(b);ack(o?'Noch eine Aufnahme auf T20':'Rest '+chkCur(b).r,null,true)}
+const chkStop=b=>chkFertig(b)?(nack('Block ist fertig. „Weiter“ tippen.'),true):false;
+function chkEndeText(b){const g=b.data.reste.filter(x=>x.gecheckt).length,n=b.data.reste.length;return 'Block fertig, '+g+' von '+n+' gecheckt.'}
+function weiterBtn(){const e=E(),nx=e.bloecke.find((x,i)=>i>ui.blk&&!x.ende);return nx?`<button class="auf" data-a="bdone">Weiter: ${esc(bt(nx))} →</button>`:'<button class="auf" data-a="end">Einheit beenden</button>'}
+function chkResult(b,k,dd){if(chkStop(b))return;const {r}=chkCur(b);if((b.data.offen||[]).length)return nack('Rest läuft Dart für Dart.');
+  if(k&&k<minDarts(r))return nack('Rest '+r+' geht nicht mit Dart '+k+'.');
+
   snap();b.data.reste.push({rest:r,modus:'schnell',gecheckt:k>0,mitDart:k||null,doppel:k?(dd||chkDblDefault(r)):null,t:Date.now(),fast:isFast()});ui.chkRest=null;ui.chkDbl=null;commit();
-  ack(k?'gecheckt mit Dart '+k:'nicht gecheckt')}
-function chkDart(b,f,z,ex){const {r}=chkCur(b);b.data.offen=b.data.offen||[];const of=b.data.offen;
+  ack((k?'gecheckt mit Dart '+k:'nicht gecheckt')+(chkFertig(b)?'. '+chkEndeText(b):''),chkFertig(b)?'Block fertig!':null)}
+function chkDart(b,f,z,ex){if(chkStop(b))return;const {r}=chkCur(b);b.data.offen=b.data.offen||[];const of=b.data.offen;
   if(z===25&&f==='T')return nack('Triple-Bull gibt es nicht.');
   snap();const r0=r-of.reduce((s,d)=>s+d.v,0);const d=mkDart(f,z,r0,ex);of.push(d);const nr=r0-d.v;ui.mul='S';
   if(nr===0&&f==='D'){const darts=of.slice();b.data.offen=[];b.data.reste.push({rest:r,modus:'dart',darts,gecheckt:true,mitDart:darts.length,doppel:dl(d),t:Date.now()});ui.chkRest=null;commit();ack('gecheckt auf '+dl(d)+' mit Dart '+darts.length)}
@@ -377,7 +418,14 @@ function chkDart(b,f,z,ex){const {r}=chkCur(b);b.data.offen=b.data.offen||[];con
 function bobHit(b,n,ex){if(b.data.h.length>=21)return nack("Bob's 27 ist fertig.");snap();b.data.h.push(n);if(ex)(b.data.d=b.data.d||[]).push(ex);
   b.data.fast=b.data.fast||[];if(isFast())b.data.fast.push(b.data.h.length-1);
   commit();const s=bobStats(b),i=b.data.h.length;ack('notiert, Stand '+s.s+(i<21?', nächstes '+(i<20?'Doppel '+(i+1):'Bull'):'. Fertig.'))}
-function techAuf(b,ex){snap();const a={t:Date.now()};if(ex)a.d=ex;b.data.a.push(a);commit();const n=b.data.a.length;
+const techN=b=>(b.cfg.serien||3)*5;
+const techFertig=b=>!b.cfg.einwerfen&&b.data.a.length>=techN(b);
+const techZaehlt=b=>!!b.cfg.zaehl&&Math.floor(b.data.a.length/5)+1===b.cfg.zaehl;
+const techSumme=b=>{const L=b.data.a.filter(x=>x.z!=null);return L.length?{z:L.reduce((s,x)=>s+x.z,0),n:L.length*3}:null};
+function techAuf(b,ex,z){if(techFertig(b))return nack('Block ist fertig. „Weiter“ tippen.');
+  if(techZaehlt(b)&&z==null){if(ex)z=ex.filter(d=>d.z===20&&d.f!=='M').length;else return nack('Wie viele Darts im 20er-Segment? 0 bis 3.')}
+  snap();const a={t:Date.now()};if(ex)a.d=ex;if(z!=null)a.z=z;b.data.a.push(a);commit();const n=b.data.a.length;
+  if(techFertig(b)){const s=techSumme(b);return ack('Alle Serien fertig.'+(s?' '+s.z+' von '+s.n+' im 20er-Segment.':''),'Block fertig!')}
   if(b.cfg.einwerfen)return ack(n%3===0?ROUTINE:'Aufnahme '+n,null,true);
   ack(n%5===0?'Serie '+n/5+' fertig. Pause.':'Aufnahme '+(n%5)+' von 5',null,true)}
 
@@ -426,9 +474,9 @@ function exportText(e){
     if(!b.start){L.push(`- ${bt(b)}: nicht gemacht.`);continue}
     if(b.typ==='auf')L.push(`- Aufwärmen${t}: ${b.data.ok.length?b.data.ok.map(i=>AUF[i].replace(/ \(.*\)/,'')).join(', '):'ohne Häkchen'}.`);
     if(b.typ==='check'){const R=b.data.reste,g=R.filter(r=>r.gecheckt);const one=R.filter(r=>!/,/.test(WEG[r.rest]||'D'));const fz=R.filter(r=>r.fast).length;
-      L.push(`- Stellen und Checken${t}: **${g.length}/${R.length} gecheckt** (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')+(r.fast?' (Eingabe <1 s nach der vorigen)':'')).join('; ')+'.'+(fz?` ${fz} Eingabe(n) sehr schnell hintereinander, evtl. Fehltipp.`:''))}
+      L.push(`- Stellen und Checken${b.cfg.wdh?' (Wiederholung)':''}${t}: ${(b.data.vor||[]).length?'Rhythmus-Vorlauf '+b.data.vor.length+' Aufnahmen, ':''}**${g.length}/${R.length} gecheckt**${b.cfg.ziel?' (Ziel '+b.cfg.ziel+')':''} (1-Dart-Reste ${one.filter(r=>r.gecheckt).length}/${one.length}, 2-Dart-Reste ${g.length-one.filter(r=>r.gecheckt).length}/${R.length-one.length}). Je Rest: `+R.map(r=>r.rest+(r.gecheckt?` gecheckt ${r.doppel||''} mit Dart ${r.mitDart}`:' nicht gecheckt')+(r.darts?` [${r.darts.map(dl).join(' ')}]`:'')+(r.fast?' (Eingabe <1 s nach der vorigen)':'')).join('; ')+'.'+(fz?` ${fz} Eingabe(n) sehr schnell hintereinander, evtl. Fehltipp.`:''))}
     if(b.typ==='tech'){const a=b.data.a,c={};a.forEach(x=>{if(x.w)c[x.w]=(c[x.w]||0)+1});const ws=Object.keys(c);
-      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/5)} Serien, ${a.length} Aufnahmen`+(ws.length?' (alte Erfassung mit Wörtern: '+ws.map(w=>w+' '+c[w]).join(', ')+')':'')+'.')}
+      L.push(`- ${b.cfg.art}${t}: ${Math.ceil(a.length/5)} Serien, ${a.length} Aufnahmen`+(ws.length?' (alte Erfassung mit Wörtern: '+ws.map(w=>w+' '+c[w]).join(', ')+')':'')+(techSumme(b)?`, 20er-Segment ${techSumme(b).z}/${techSumme(b).n} Darts`:'')+'.')}
     if(b.typ==='bob'){const s=bobStats(b);L.push(`- Bob's 27${t}: Endstand ${s.s}, siehe Messwerte.`)}
   }
   for(const b of e.bloecke.filter(b=>b.typ==='x01'&&b.start)){
@@ -526,7 +574,9 @@ function command(t){
     if(a.type==='dbl'&&has(/\b(daneben|vorbei|verfehlt|außen|nein)\b/)){V.ask=null;dartIn(b,'M',0);return true}}
   V.ask=null;
   if(b.typ==='bob'){const n=has(/\b(keinen|keiner|nichts)\b/)?0:num();if(n!=null&&n<=3){bobHit(b,n);return true}return false}
-  if(b.typ==='tech'){if(has(/\b(aufnahme|weiter|ok|okay|passt|fertig|gut|ja|next)\b/)){techAuf(b);return true}return false}
+  if(b.typ==='tech'){if(techFertig(b)&&has(/\b(weiter|fertig|ok|okay)\b/)){act('bdone');return true}
+    if(techZaehlt(b)){const n=has(/\b(keiner|keinen|nichts)\b/)?0:num();if(n!=null&&n<=3){techAuf(b,null,n);return true}}
+    if(has(/\b(aufnahme|weiter|ok|okay|passt|fertig|gut|ja|next)\b/)){techAuf(b);return true}return false}
   if(b.typ==='auf'){if(has(/\b(weiter|fertig)\b/)){act('bdone');return true}return false}
   if(b.typ==='check'&&b.cfg.einspielen){if(has(/\bgecheckt\b/)){chkE(b,true);return true}if(has(/\b(weiter|nicht|daneben|vorbei)\b/)){chkE(b,false);return true}return false}
   if(b.typ==='x01'&&b.cfg.einspielen){if(has(/\bverloren\b/)){legVerloren(b);return true}if(has(/\bgewonnen\b/)){x01Enter(b,'score',legRest(lastLeg(b)));return true}}
@@ -544,6 +594,8 @@ function command(t){
     if(has(/\b(fertig|das wars|ende)\b/)){dqDone(b,false);return true}
     return false}
   if(b.typ==='check'){
+    if(chkFertig(b)&&has(/\b(weiter|fertig|ok|okay)\b/)){act('bdone');return true}
+    if(chkVorOffen(b)&&has(/\b(aufnahme|weiter|fertig|ok|okay)\b/)){chkVor(b);return true}
     if(has(/\bnicht gecheckt\b|\bkein check\b|\bnicht geschafft\b/)){chkResult(b,0);return true}
     const m=t.match(/gecheckt mit (dem )?(\d)/);if(m){const d2=t.match(/doppel (\d+)|\bbull\b/);chkResult(b,+m[2],d2?(d2[1]?'D'+d2[1]:'Bull'):null);return true}}
   if(b.typ==='x01'&&has(/\b(überworfen|bust|überwerfen)\b/)){x01Bust(b);return true}
@@ -596,9 +648,11 @@ function adTestRender(){const el=document.getElementById('adtest');if(!el)return
   el.innerHTML=`<p><b>${AD.err?'Keine Verbindung zu '+esc(adBase()):'Verbunden'}</b>${AD.status?' · Status: '+esc(AD.status):''}${AD.anz!=null&&!AD.err?' · Würfe in dieser Aufnahme: '+AD.anz:''}</p>${AD.keys?`<p class="mute">Datenfelder: ${esc(AD.keys)}</p>`:''}
   <table><thead><tr><th>Feld</th><th>x</th><th>y</th><th>Abstand</th><th>Winkel</th></tr></thead><tbody>${AD.raw.map(o=>{const ok=o.x!=null&&o.y!=null,r=ok?Math.hypot(o.x,o.y):null,w=ok?(Math.atan2(o.y,o.x)*180/Math.PI+360)%360:null;return `<tr><td>${esc(o.name||((o.mul||0)+'×'+(o.num||0)))}</td><td>${ok?esc(o.x.toFixed(3)):'–'}</td><td>${ok?esc(o.y.toFixed(3)):'–'}</td><td>${r!=null?r.toFixed(3):'–'}</td><td>${w!=null?Math.round(w)+'°':'–'}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">Noch keine Würfe. Wirf einen Dart.</td></tr>'}</tbody></table>`}
 function adFeed(d){if(ui.view==='spiel'){gDart(d.f,d.z);return}if(ui.view!=='e')return;const b=B();
+  if(b.typ==='check'&&chkVorOffen(b)){AD.buf.push(d);if(AD.buf.length===3)adTakeout();return}
   if(b.typ==='x01'||b.typ==='check')dartIn(b,d.f,d.z,d.ex);
   else if(b.typ==='bob'||b.typ==='tech'){AD.buf.push(d);if(AD.buf.length===3)adTakeout()}}
 function adTakeout(){if(!AD.buf.length||ui.view!=='e')return;const b=B(),buf=AD.buf;AD.buf=[];
+  if(b.typ==='check'){chkVor(b);return}
   if(b.typ==='bob'){const i=b.data.h.length,z=i<20?i+1:25;const hits=buf.filter(d=>d.f==='D'&&d.z===z).length;bobHit(b,hits,buf.map(d=>Object.assign({f:d.f,z:d.z},d.ex)))}
   if(b.typ==='tech')techAuf(b,buf.map(d=>Object.assign({f:d.f,z:d.z,v:dv(d.f,d.z)},d.ex)))}
 function adToggle(){AD.on=!AD.on;clearTimeout(AD.t);AD.seen=0;AD.buf=[];if(AD.on){AD.first=true;fetch(adBase()+'/api/state',{cache:'no-store'}).then(r=>r.json()).then(st=>{AD.seen=adParse(st).length;adPoll()}).catch(()=>{AD.err='keine Verbindung';adPoll()})}renderAd();render()}
@@ -633,6 +687,7 @@ function renderEinheit(){
   const ae=document.activeElement,keep=ae&&(ae.id==='ne'||ae.id==='np')?ae.id:null;
   app.innerHTML=h;
   if(keep){const t=document.getElementById(keep);t.focus();t.setSelectionRange(t.value.length,t.value.length)}
+  {const c=app.querySelector('.chips'),o=c&&c.querySelector('.on');if(o)c.scrollLeft=o.offsetLeft-c.offsetLeft-40}
   let nt=null;
   for(const id of ['ne','np'])document.getElementById(id).oninput=ev=>{E()[id==='ne'?'einordnung':'plan']=ev.target.value;clearTimeout(nt);nt=setTimeout(()=>touch(E()),900)};
   tick()}
@@ -666,11 +721,10 @@ function pX01(b){if(b.cfg.einspielen)return pX01E(b);
   let h=`<div class="board"><div class="lbl">Leg ${b.data.legs.length} · Aufnahme ${l.a.length+1}${of.length?' · Dart '+(of.length+1):''}${AD.on?' · Autodarts':''}</div><div class="big num">${r0}</div>
   <div class="side">Leg: ${ls.darts} Darts · Ø ${de(ls.avg)}<br>Gesamt: ${D} Darts · Ø ${D?de(P/D*3):'–'}</div></div>`;
   if(frageOffen(b))return h+pFrage(b)+legList(b);
+  {const lf=st.filter(x=>x.fertig).length,need=Math.ceil((b.cfg.bestOf||5)/2);if(lf>=need&&!l.a.length&&!of.length)h+=`<p class="msg info">${lf} Legs gecheckt. Match vorbei? Sonst einfach weiterwerfen.</p>${weiterBtn()}`}
   h+=`<div class="tabs">${['score','dart'].map(m=>`<button data-a="mode" data-v="${m}" class="${mode===m?'on':''}" ${(of.length||AD.on)&&m!=='dart'?'disabled':''}>${{score:'Score',dart:'Dart für Dart'}[m]}</button>`).join('')}</div>`;
   if(mode==='dart')h+=slots(of)+hitRow(r0)+dartPad()+`<div class="bar"><button data-a="bust" class="redb">Überworfen</button></div>`;
-  else h+=`<div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):`<span class="mute" style="font-size:22px">Zahl, dann OK (geworfen) oder Rest</span>`}</div>
-  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="k" data-v="${n}">${n}</button>`).join('')}</div>
-  <div class="pad pad4"><button class="k" data-a="kb">⌫</button><button class="k" data-a="k" data-v="0">0</button><button class="k rst" data-a="krest">Rest</button><button class="k ok" data-a="kok">OK</button></div>
+  else h+=numPad('',holdMin(r))+`
   ${mode==='score'?`<div class="quick">${[26,41,45,60,81,85,100,140].map(q=>`<button data-a="q" data-v="${q}">${q}</button>`).join('')}</div>`:''}
   <div class="bar"><button data-a="bust" class="redb">Überworfen</button></div>`;
   return h+legList(b)}
@@ -680,16 +734,22 @@ function legList(b){return `<h3>Legs</h3>`+b.data.legs.map((x,i)=>{if(!x.a.lengt
 function pCheck(b){if(b.cfg.einspielen)return pCheckE(b);
   const {i,r}=chkCur(b),R=b.data.reste,g=R.filter(x=>x.gecheckt).length,n=b.cfg.anzahl||10,of=b.data.offen||[];
   const r0=r-of.reduce((s,d)=>s+d.v,0),dd=ui.chkDbl||chkDblDefault(r),mode=AD.on?'dart':ui.chkMode;
-  let h=`<div class="board"><div class="lbl">Rest ${Math.min(i+1,99)} von ${n} · gecheckt ${g}/${R.length}</div><div class="big num">${of.length?r0:r}</div><div class="side">Weg im Plan<br><b>${esc(WEG[r]||'–')}</b></div></div>
+  const wie=R.length?`<div class="checks">${R.map(x=>`<span class="${x.gecheckt?'y':''}">${x.rest}${x.gecheckt?' ✓ '+esc(x.doppel||'')+' D'+x.mitDart:' ✗'}${x.fast?' ⚠':''}</span>`).join('')}</div>`:'';
+  if(chkFertig(b)){const z=b.cfg.ziel,ok=!z||g>=z;
+    return `<div class="board"><div class="lbl">Block fertig · alle ${R.length} Reste geworfen</div><div class="big num">${g}<span style="font-size:34px">/${R.length}</span></div><div class="side">gecheckt${z?'<br>Ziel '+z:''}</div></div>`+
+      (z?`<p class="msg ${ok?'info':''}">${ok?'Ziel erreicht.':b.cfg.wdh?'Ziel knapp verfehlt. Trotzdem weiter, der Satz ist abgehakt.':'Ziel noch nicht erreicht. Du kannst den Satz einmal wiederholen.'}</p>`:'')+
+      weiterBtn()+(!ok&&!b.cfg.wdh?'<div class="bar"><button data-a="chkwdh">Satz einmal wiederholen</button></div>':'')+wie}
+  const vo=chkVorOffen(b);
+  if(vo)return `<div class="board"><div class="lbl">Rhythmus · ${R.length?'nach '+R.length+' von '+n+' Resten':'vor dem ersten Rest'}</div><div class="big num">T20</div><div class="side">noch ${vo} ${vo===1?'Aufnahme':'Aufnahmen'}<br>danach Rest <b>${r}</b></div></div>
+    <p class="mute" style="margin:8px 0">Drei lockere Darts auf T20, kein Score. Danach geht es mit den Resten weiter.</p><button class="auf" data-a="chkvor">Aufnahme ✓</button>`+wie;
+  let h=`<div class="board"><div class="lbl">Rest ${i+1} von ${n} · gecheckt ${g}/${R.length}</div><div class="big num">${of.length?r0:r}</div><div class="side">Weg im Plan<br><b>${esc(WEG[r]||'–')}</b></div></div>
   <div class="dbl" aria-label="Rest wählen">${CL.map(x=>`<button data-a="chkrest" data-v="${x}" class="${x===r?'on':''}" ${of.length?'disabled':''}>${x}</button>`).join('')}</div>
   <div class="tabs"><button data-a="chkmode" data-v="schnell" class="${mode==='schnell'?'on':''}" ${of.length||AD.on?'disabled':''}>Nur Ergebnis</button><button data-a="chkmode" data-v="dart" class="${mode==='dart'?'on':''}">Dart für Dart</button></div>`;
   if(mode==='schnell'){
     h+=`<p class="mute" style="margin:0">Gecheckt auf</p><div class="dbl">${[...STD.map(z=>'D'+z),'Bull','anderes'].map(x=>`<button data-a="chkdbl" data-v="${x}" class="${dd===x?'on':''}">${x}</button>`).join('')}</div>
-    <div class="chk">${[1,2,3].map(k=>`<button data-a="chk" data-v="${k}" ${k===1&&r>50?'disabled':''}>Dart ${k}</button>`).join('')}<button class="no" data-a="chk" data-v="0">Nicht gecheckt</button></div>`}
+    <div class="chk">${[1,2,3].map(k=>`<button data-a="chk" data-v="${k}" ${k<minDarts(r)?'disabled':''}>Dart ${k}</button>`).join('')}<button class="no" data-a="chk" data-v="0">Nicht gecheckt</button></div>`}
   else h+=slots(of)+hitRow(r0)+dartPad();
-  if(R.length>=n)h+=`<p class="msg info">Block geschafft: ${g}/${R.length} gecheckt. Weitere Reste sind möglich.</p>`;
-  h+=`<div class="checks">${R.map(x=>`<span class="${x.gecheckt?'y':''}">${x.rest}${x.gecheckt?' ✓ '+esc(x.doppel||'')+' D'+x.mitDart:' ✗'}${x.fast?' ⚠':''}</span>`).join('')}</div>`;
-  return h}
+  return h+wie}
 function pBob(b){
   const H=b.data.h,i=H.length,s=bobStats(b);const tl=i<20?'D'+(i+1):i===20?'Bull':'fertig';
   let h=`<div class="board"><div class="lbl">Runde ${Math.min(i+1,21)} von 21 · ${s.hits} Treffer</div><div class="big num">${s.s}</div><div class="side">Ziel<br><b style="font-size:28px">${tl}</b></div></div>`;
@@ -698,12 +758,14 @@ function pBob(b){
   h+=`<div class="grid21">${Array.from({length:21},(_,k)=>{const v=k<20?2*(k+1):50;let t='';if(k<i){st+=H[k]?H[k]*v:-v;t=H[k]+'<b>'+st+'</b>'}return `<div class="${k===i?'cur':''}">${k<20?'D'+(k+1):'Bull'}<br>${t||'&nbsp;'}</div>`}).join('')}</div>`;
   return h}
 function pTech(b){if(b.cfg.einwerfen)return pEinwerfen(b);
-  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,last=a[n-1];
-  let h=`<div class="board"><div class="lbl">${n>=ser*5?'Alle '+ser+' Serien geschafft':'Serie '+sn+' von '+ser}</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>5 × 3 Darts je Serie</div></div>`;
+  const a=b.data.a,n=a.length,ser=b.cfg.serien||3,sn=Math.floor(n/5)+1,inS=n%5,last=a[n-1],su=techSumme(b),tx=b.cfg.texte;
+  const lst=`<div class="checks">${Array.from({length:Math.ceil(n/5)},(_,k)=>`<span class="y">Serie ${k+1}: ${Math.min(5,n-k*5)}/5</span>`).join('')}${su?`<span class="y">20er-Segment: ${su.z}/${su.n}</span>`:''}</div>`;
+  if(techFertig(b))return `<div class="board"><div class="lbl">Block fertig</div><div class="big num">${ser}<span style="font-size:34px"> ${ser===1?'Serie':'Serien'}</span></div><div class="side">${su?su.z+' von '+su.n+' Darts<br>im 20er-Segment':n+' Aufnahmen'}</div></div><p class="msg info">Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>${weiterBtn()}${lst}`;
+  let h=`<div class="board"><div class="lbl">Serie ${sn} von ${ser}</div><div class="big num">${inS+1}<span style="font-size:34px">/5</span></div><div class="side">Aufnahmen ${n}<br>5 × 3 Darts je Serie</div></div>`;
   if(n&&inS===0)h+=`<p class="msg info">Serie ${sn-1} fertig. Pause 1–2 min · <span class="timer" data-since="${last.t}"></span></p>`;
-  h+=`<p class="mute" style="margin:8px 0">${b.cfg.art==='Stand'?'Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn der Stand eingenommen ist.':b.cfg.art==='Blick'?'Klebepunkt oder Loch im Ziel. Blick bleibt vom ersten bis zum dritten Dart darauf, auch beim Nachladen.':'Serien à 5 Aufnahmen.'} Das Trefferbild zählt hier nicht.</p>`;
-  h+=`<button class="auf" data-a="tw">Aufnahme ✓</button>`;
-  h+=`<div class="checks">${Array.from({length:Math.ceil(n/5)},(_,k)=>`<span class="y">Serie ${k+1}: ${Math.min(5,n-k*5)}/5</span>`).join('')}</div>`;
+  h+=`<p class="mute" style="margin:8px 0">${Array.isArray(tx)&&tx.length?esc(tx[Math.min(sn,tx.length)-1]):b.cfg.art==='Stand'?'Ein Auge zu, Wechsel nach jeder Aufnahme. Auge erst schließen, wenn der Stand eingenommen ist.':b.cfg.art==='Blick'?'Klebepunkt oder Loch im Ziel. Blick bleibt vom ersten bis zum dritten Dart darauf, auch beim Nachladen.':'Serien à 5 Aufnahmen.'}${techZaehlt(b)?'':' Das Trefferbild zählt hier nicht.'}</p>`;
+  h+=techZaehlt(b)?`<p class="turn">Aufnahme fertig: Wie viele Darts im <b>20er-Segment</b>?</p><div class="bob">${[0,1,2,3].map(k=>`<button data-a="tw" data-v="${k}" style="background:var(--grn);color:#fff">${k}</button>`).join('')}</div>`:`<button class="auf" data-a="tw">Aufnahme ✓</button>`;
+  h+=lst;
   return h}
 
 function tick(){const n=Date.now();document.querySelectorAll('[data-since]').forEach(el=>{const s=+el.dataset.since;if(!s){el.textContent='';return}const u=+el.dataset.until||n;el.textContent='⏱ '+clock(u-s)})}
@@ -761,7 +823,7 @@ function act(a,v,el){
   case'bdel':if(ui.delAsk!==b.id){ui.delAsk=b.id;nack('Nochmal tippen, um „'+bt(b)+'“ mit allen Daten zu entfernen.');break}
     e.bloecke.splice(ui.blk,1);if(!e.bloecke.length)e.bloecke.push(mkBlock({typ:'x01',cfg:{bestOf:5}}));ui.blk=Math.min(ui.blk,e.bloecke.length-1);ui.delAsk=null;ui.msg='';touch(e);render();break;
   case'addsheet':openSheet(`<h2>Block hinzufügen</h2><div class="addl">${[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]].map(([k,t])=>`<button data-a="add" data-v="${k}">${t}</button>`).join('')}</div><div class="bar"><button data-a="close">Abbrechen</button></div>`);break;
-  case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
+  case'add':{const s=v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5),vorlauf:true}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
     const nb=mkBlock(s);nb.start=Date.now();e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';ui.warn='';closeSheet();touch(e);render();break}
   case'close':closeSheet();if(AD.test){AD.test=false;if(!AD.on)clearTimeout(AD.t)}break;
   case'undo':doUndo();break;
@@ -786,7 +848,9 @@ function act(a,v,el){
   case'chkdbl':ui.chkDbl=v;render();break;
   case'chk':chkResult(b,+v,ui.chkDbl);break;
   case'bob':bobHit(b,+v);break;
-  case'tw':techAuf(b);break;
+  case'tw':techAuf(b,null,v==null?null:+v);break;
+  case'chkvor':chkVor(b);break;
+  case'chkwdh':{const nb=mkBlock({typ:'check',cfg:Object.assign({},b.cfg,{wdh:true})});nb.start=Date.now();b.ende=nb.start;e.bloecke.splice(ui.blk+1,0,nb);ui.blk++;ui.msg='';ui.warn='';touch(e);render();break}
   case'auf':{snap();const i=+v,o=b.data.ok;o.includes(i)?o.splice(o.indexOf(i),1):o.push(i);commit();break}
   case'end':if(!e.ende){e.ende=Date.now();for(const x of e.bloecke)if(x.start&&!x.ende)x.ende=e.ende;touch(e)}if(V.on)voiceStop();render();syNachNutzung();if(e.kontext==='einspielen')showAbschluss(e);else if(!e.reflexion)showReflexion(e);else showExport(e);break;
   case'refl':showReflexion(e);break;
@@ -807,7 +871,16 @@ function act(a,v,el){
   case'copy':{const t=document.getElementById('xt');
     try{navigator.clipboard.writeText(t.value).then(()=>{el.textContent='Kopiert ✓'},()=>{t.select();el.textContent='Markiert – jetzt kopieren'})}catch(err){t.select();el.textContent='Markiert – jetzt kopieren'}break}
   }}
+let haltT=null,haltAn=false,haltX=0,haltY=0;
+const haltStop=()=>{clearTimeout(haltT);haltT=null};
+document.addEventListener('pointerdown',ev=>{haltStop();haltAn=false;const el=ev.target.closest&&ev.target.closest('[data-hold]');if(!el||ui.inp||ev.button>0)return;
+  const k=+el.dataset.hold;haltX=ev.clientX;haltY=ev.clientY;haltT=setTimeout(()=>{haltT=null;haltAn=true;try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}checkHalten(k)},550)});
+document.addEventListener('pointermove',ev=>{if(haltT&&Math.hypot(ev.clientX-haltX,ev.clientY-haltY)>14)haltStop()});
+document.addEventListener('pointerup',()=>{haltStop();if(haltAn)setTimeout(()=>{haltAn=false},80)});
+document.addEventListener('pointercancel',()=>{haltStop();haltAn=false});
+document.addEventListener('contextmenu',ev=>{if(ev.target.closest&&ev.target.closest('.k'))ev.preventDefault()});
 document.addEventListener('click',ev=>{
+  if(haltAn){haltAn=false;return}
   const el=ev.target.closest('[data-a]');if(!el||el.disabled)return;
   if(el.dataset.a==='close'&&ev.target!==el)return;
   if(el.dataset.a!=='bdel')ui.delAsk=null;
@@ -988,7 +1061,7 @@ function gBust(){const g=G(),s=gState(g);if(s.over||g.frage)return;gSnap();
   gAfter(g)}
 function gFrage(k,v){const g=G(),f=g.frage;if(!f)return;const t=g.turns[f.i];
   if(f.dd){gSnap();t.dd=+v;g.frage=null;return gAfter(g)}
-  ui.gco[k]=+v;if(k==='k'&&ui.gco.dd>ui.gco.k)ui.gco.dd=null;
+  ui.gco[k]=+v;if(k==='k'&&ui.gco.dd>ui.gco.k-ui.gco.min+1)ui.gco.dd=null;
   if(ui.gco.k&&(ui.gco.dd||!g.opts.dq)){gSnap();t.n=ui.gco.k;if(g.opts.dq)t.dd=ui.gco.dd;g.frage=null;return gAfter(g)}
   render()}
 function gAuswertung(g){const s=gState(g),h=HAUPT(),i=g.ps.indexOf(h);const A={typ:g.typ,name:GAMES[g.typ].name,sieger:s.win>=0&&s.win!=null?pName(g.ps[s.win]):null,gegner:g.ps.filter(p=>p!==h).map(pName)};
@@ -1043,18 +1116,17 @@ function renderSpiel(){
     if(g.typ==='x01'){const dm=ui.gdart||!s.P[s.cur].inn||g.offen.length||AD.on;
       h+=`<div class="tabs"><button data-a="gmode" data-v="0" class="${dm?'':'on'}" ${g.offen.length||!s.P[s.cur].inn||AD.on?'disabled':''}>Score</button><button data-a="gmode" data-v="1" class="${dm?'on':''}">Dart für Dart</button></div>`;
       if(dm)h+=slots(g.offen)+gPad({tz:null},g)+`<div class="bar"><button data-a="gbust" class="redb">Überworfen</button></div>`;
-      else h+=`<div class="disp num">${ui.inp?esc(ui.inp):'<span class="mute" style="font-size:22px">Zahl, dann OK (geworfen) oder Rest</span>'}</div>
-      <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="gk" data-v="${n}">${n}</button>`).join('')}</div>
-      <div class="pad pad4"><button class="k" data-a="gkb">⌫</button><button class="k" data-a="gk" data-v="0">0</button><button class="k rst" data-a="gok" data-v="rest">Rest</button><button class="k ok" data-a="gok" data-v="score">OK</button></div>
+      else h+=numPad('g',(q=>x01CanFinish(q,o)?(o.out==='double'?minDarts(q):1):0)(s.P[s.cur].rest))+`
       <div class="quick">${[26,41,45,60,81,85,100,140].map(q=>`<button data-a="gq" data-v="${q}">${q}</button>`).join('')}</div>
       <div class="bar"><button data-a="gbust" class="redb">Überworfen</button></div>`}
     else h+=slots(g.offen)+gPad(s,g)+`<div class="bar"><button data-a="gnext" class="pri">Zug beenden (${g.offen.length}/3)</button></div>`}
   h+=`<p class="msg ${ui.info?'info':''}" role="status">${esc(ui.msg)}</p><div class="bar"><button data-a="gundo">↶ Rückgängig</button><button data-a="nav" data-v="spiele">Zur Spielübersicht</button></div></section>`;
   app.innerHTML=h}
+function gMaxDD(g){const t=gState(Object.assign({},g,{turns:g.turns.slice(0,g.frage.i),frage:null,offen:[]}));return maxDD(t.P[t.cur].rest)}
 function gFrageHtml(g){const f=g.frage;
-  if(f.dd)return `<div class="frage"><b>Darts aufs Doppel in dieser Aufnahme?</b><div class="chk four">${[0,1,2,3].map(k=>`<button data-a="gfr" data-v="dd:${k}">${k}</button>`).join('')}</div></div>`;
+  if(f.dd)return `<div class="frage"><b>Darts aufs Doppel in dieser Aufnahme?</b><div class="chk four">${[0,1,2,3].map(k=>`<button data-a="gfr" data-v="dd:${k}" ${k>gMaxDD(g)?'disabled':''}>${k}</button>`).join('')}</div></div>`;
   const c=ui.gco||{};return `<div class="frage"><b>Gecheckt! Mit welchem Dart?</b><div class="chk">${[1,2,3].map(k=>`<button data-a="gfr" data-v="k:${k}" class="${c.k===k?'sel':''}" ${k<(c.min||1)?'disabled':''}>Dart ${k}</button>`).join('')}</div>
-  ${g.opts.dq?`<p class="mute" style="margin:10px 0 0">Davon aufs Doppel (mit dem Treffer)</p><div class="chk">${[1,2,3].map(k=>`<button data-a="gfr" data-v="dd:${k}" class="${c.dd===k?'sel':''}" ${c.k&&k>c.k?'disabled':''}>${k}</button>`).join('')}</div>`:''}</div>`}
+  ${g.opts.dq?`<p class="mute" style="margin:10px 0 0">Davon aufs Doppel (mit dem Treffer)</p><div class="chk">${[1,2,3].map(k=>`<button data-a="gfr" data-v="dd:${k}" class="${c.dd===k?'sel':''}" ${k>(c.k||3)-(c.min||1)+1?'disabled':''}>${k}</button>`).join('')}</div>`:''}</div>`}
 function gEnde(g,s){const h=HAUPT(),hi=g.ps.indexOf(h);
   let t=`<div class="frage endbox"><b style="font-size:22px">${s.win>=0&&s.win!=null?esc(pName(g.ps[s.win]))+' gewinnt!':'Unentschieden'}</b>`;
   if(g.typ==='x01')t+=`<div class="scroll"><table><thead><tr><th>Spieler</th><th>Ø</th><th>First 9</th><th>Checkout</th><th>Höchstes Finish</th><th>100+ / 140+ / 180</th><th>Bestes Leg</th></tr></thead><tbody>${s.P.map((x,i)=>`<tr><td>${esc(pName(g.ps[i]))}</td><td>${x.darts?de(x.pts/x.darts*3):'–'}</td><td>${x.f9d?de(x.f9p/x.f9d*3):'–'}</td><td>${g.opts.dq&&x.coA?de(x.coH/x.coA*100)+' % ('+x.coH+'/'+x.coA+')':x.coH}</td><td>${x.hiCo||'–'}</td><td>${x.c100} / ${x.c140} / ${x.c180}</td><td>${x.best?x.best+' Darts':'–'}</td></tr>`).join('')}</tbody></table></div>`;
@@ -1096,7 +1168,7 @@ function planFrom(v,d){const p=phaseFor(d);
   if(v.startsWith('v:')){const x=vorlagen.find(x=>x.id===v.slice(2));if(x)return{quelle:'Vorlage „'+x.name+'“',variante:'eigen',bl:JSON.parse(JSON.stringify(x.bl))}}
   return{quelle:'eigener Plan',variante:'eigen',bl:[]}}
 const ADDS=[['auf','Aufwärmen'],['check10','Stellen und Checken (10)'],['check5','Stellen und Checken (5)'],['Stand','Stand'],['Blick','Blick'],['Technik','Technik frei'],['x5','501 · Best of 5'],['x3','501 · Best of 3'],['bob',"Bob's 27"]];
-const specFor=v=>v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5)}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
+const specFor=v=>v==='auf'?{typ:'auf'}:v==='bob'?{typ:'bob'}:v.startsWith('check')?{typ:'check',cfg:{anzahl:+v.slice(5),vorlauf:true}}:v[0]==='x'?{typ:'x01',cfg:{bestOf:+v.slice(1)}}:{typ:'tech',cfg:{art:v,serien:v==='Stand'?3:2}};
 const VARN=Object.assign({eigen:'eigener Plan',trainer:'Plan des Trainers',einspielen:'Einspielen'},VAR);
 function readStart(){if(ui.view==='planer'&&ui.neu)return ui.neu;const $=id=>document.getElementById(id);
   return{d:$('fd').value||today(),nr:+$('fn').value||nextNr(),v:$('fv').value,schlaf:$('fs').value,ermuedung:$('fe').value===''?null:+$('fe').value,koffein:$('fk').checked}}
@@ -1115,7 +1187,7 @@ function renderStart(){
   app.innerHTML=nav()+`<section class="card"><h2>Neue Einheit</h2>
   <div class="row"><div><label for="fd">Datum</label><input id="fd" type="date" value="${d}"></div>
   <div><label for="fn">Einheit-Nr.</label><input id="fn" type="number" inputmode="numeric" value="${nextNr()}"></div></div>
-  <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
+  <label for="fv" style="margin-top:10px">Plan · Phase <span id="fp">${esc(ph.name)}</span></label><select id="fv">${planChoices().map(c=>`<option value="${esc(c.v)}" ${c.v===(ui.sv||(today()==='2026-12-30'?'t:technik':SY.trainer&&SY.trainer.bl.length?'tr':'t:voll'))?'selected':''}>${esc(c.t)}</option>`).join('')}</select>
   <p class="mute" id="fb" style="margin:8px 0 0"></p>
   ${SY.trainer&&SY.trainer.hinweise.length?`<div class="frage" style="border-color:var(--grn)"><b>Hinweise des Trainers</b><ul style="margin:6px 0 0;padding-left:20px">${SY.trainer.hinweise.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>${SY.trainer.schluesselwort?`<p class="mute" style="margin:6px 0 0">Schlüsselwort: <b>${esc(SY.trainer.schluesselwort)}</b></p>`:''}</div>`:''}
   <h3>Zustand vor der Einheit</h3>
@@ -1264,9 +1336,7 @@ function legVerloren(b){if(matchVorbei(b))return;snap();const l=lastLeg(b);if(l.
 function pX01E(b){const l=lastLeg(b),r=legRest(l),s=legStand(b);
   if(matchVorbei(b))return `<div class="board"><div class="lbl">Match Best of ${b.cfg.bestOf||5}</div><div class="big num">${s.g}:${s.v}</div><div class="side">Match vorbei</div></div><p class="msg info">${s.g>s.v?'Gewonnen. Mit gutem Gefühl in den Wettkampf.':'Gut eingespielt. Jetzt zählt der Wettkampf.'}</p><div class="bar"><button class="pri" data-a="end">Einspielen beenden</button></div>`;
   return `<div class="board"><div class="lbl">Match · Leg ${s.g+s.v+1} · Stand ${s.g}:${s.v}</div><div class="big num">${r}</div><div class="side">${inRange(r)?'„Checkcheck“':ROUTINE}</div></div>
-  <div class="disp num" aria-live="polite">${ui.inp?esc(ui.inp):'<span class="mute" style="font-size:22px">Zahl, dann OK (geworfen) oder Rest</span>'}</div>
-  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="k" data-a="k" data-v="${n}">${n}</button>`).join('')}</div>
-  <div class="pad pad4"><button class="k" data-a="kb">⌫</button><button class="k" data-a="k" data-v="0">0</button><button class="k rst" data-a="krest">Rest</button><button class="k ok" data-a="kok">OK</button></div>
+  ${numPad('',holdMin(r))}
   <div class="quick">${[26,41,45,60,81,85,100,140].map(q=>`<button data-a="q" data-v="${q}">${q}</button>`).join('')}</div>
   <div class="bar"><button data-a="bust" class="redb">Überworfen</button><button data-a="legv">Leg verloren (Bot hat gecheckt)</button></div>`}
 function showAbschluss(e){const x=e.bloecke.find(b=>b.typ==='x01'),s=x?legStand(x):null;
